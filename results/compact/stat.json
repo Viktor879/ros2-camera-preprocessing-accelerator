@@ -1,0 +1,68 @@
+{
+   "creator": "Yosys 0.71 (git sha1 b4c586fd3, Release, Clang /workspace/YoWASP/yosys/wasi-sdk-33.0-x86_64-linux/share/cmake/../..//bin/clang++ 22.1.0)",
+   "invocation": "stat -json -tech xilinx -top camera_top ",
+   "modules": {
+      "\\camera_top": {
+         "num_wires":         4265,
+         "num_wire_bits":     26043,
+         "num_pub_wires":     165,
+         "num_pub_wire_bits": 1579,
+         "num_ports":         44,
+         "num_port_bits":     274,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         3217,
+         "num_submodules":       0,
+         "num_cells_by_type": {
+            "$scopeinfo": 12,
+            "BUFG": 1,
+            "CARRY4": 182,
+            "DSP48E1": 9,
+            "FDRE": 999,
+            "FDSE": 5,
+            "INV": 110,
+            "LUT2": 418,
+            "LUT3": 175,
+            "LUT4": 322,
+            "LUT5": 464,
+            "LUT6": 394,
+            "MUXF7": 1,
+            "RAM32M": 6,
+            "RAMB18E1": 119
+         },
+         "estimated_num_lc": 1355
+      }
+   },
+      "design": {
+         "num_wires":         4265,
+         "num_wire_bits":     26043,
+         "num_pub_wires":     165,
+         "num_pub_wire_bits": 1579,
+         "num_ports":         44,
+         "num_port_bits":     274,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         3217,
+         "num_submodules":       0,
+         "num_cells_by_type": {
+            "$scopeinfo": 12,
+            "BUFG": 1,
+            "CARRY4": 182,
+            "DSP48E1": 9,
+            "FDRE": 999,
+            "FDSE": 5,
+            "INV": 110,
+            "LUT2": 418,
+            "LUT3": 175,
+            "LUT4": 322,
+            "LUT5": 464,
+            "LUT6": 394,
+            "MUXF7": 1,
+            "RAM32M": 6,
+            "RAMB18E1": 119
+         },
+         "estimated_num_lc": 1355
+      }
+}

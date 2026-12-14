@@ -1,0 +1,29 @@
+12. Printing statistics.
+
+=== camera_top ===
+
+        +----------Local Count, excluding submodules.
+        |
+     3834 wires
+    25689 wire bits
+      172 public wires
+     1635 public wire bits
+       44 ports
+      274 port bits
+     3219 cells
+       12   $scopeinfo
+        1   BUFG
+      182   CARRY4
+        9   DSP48E1
+     1016   FDRE
+        5   FDSE
+      117   INV
+      400   LUT2
+      185   LUT3
+      294   LUT4
+      463   LUT5
+      410   LUT6
+        6   RAM32M
+      119   RAMB18E1
+
+   Estimated number of LCs:       1352

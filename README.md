@@ -1,1 +1,94 @@
-# ros2-camera-preprocessing-accelerator
+# ROS 2 camera preprocessing accelerator
+
+**Chaoyuan Pan and Manish Nadella** · NYU Tandon · Advanced Hardware Design
+
+A two-pass FPGA block downsamples a 1280 × 720 monochrome frame, then corrects lens distortion at 640 × 360. The target is 30 frames/s. A host supplies the frame and a reusable calibration map. The accelerator writes both the intermediate and the corrected image, so a mismatch can be traced to one pass.
+
+**Result.** Both RTL pipelines passed 55 jobs each. The default pipeline matched 2,364,188 intermediate and 1,926,968 output bytes exactly. It took 1,170,933 clocks per full frame without inserted stalls and 1,764,360 with heavy stalls. At an assumed 100 MHz these correspond to **11.71 ms and 17.64 ms**, inside a 33.33 ms kernel budget. The clocks are measured in simulation. Physical timing, camera-to-publisher latency and board throughput remain unmeasured.
+
+| Resized frame with simulated barrel distortion | Corrected frame from the RTL |
+|---|---|
+| ![Resized test target](results/resized.png) | ![Rectified test target](results/rectified.png) |
+
+[Measured results](results/summary.md) · [Offline demo](results/CAM1_Demo.html) · [Interface and arithmetic](plans/modules.md) · [Verification](plans/testbench.md) · [Run instructions](docs/run.md) · [Class demo notes](docs/demo.md)
+
+## Try it
+
+Open `results/CAM1_Demo.html` locally in a browser. Both images come from captured RTL writes. Select a pixel to see the four source samples, or choose the heavy-stall run and lower the assumed clock to 50 MHz. That crosses the 30 fps threshold. The viewer works offline.
+
+From the repository root on Linux with Python 3.12, GNU Make, Bash and a C++17 compiler, the following uses the tested Python packages for the hardware tools. Use a path without spaces.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements-tools.txt
+make verify
+make reproduce
+```
+
+`make verify` checks the saved sources and evidence using only Python's standard library. `make reproduce` regenerates vectors, runs the native baseline, host tests, isolated scheduler and both RTL variants, then synthesizes both and builds an evidence set in `build/evidence/`. The checked-in results stay unchanged. For a shorter start, `make quick` needs only NumPy and a C++ compiler. [Alternative local, NYU and vendor flows](docs/run.md) include Vitis HLS and Vivado Tcl scripts.
+
+## What the hardware computes
+
+1. **Resize.** For destination `(x,y)`, sample the input at `(x·Wi/Wr, y·Hi/Hr)`. Both axes use an origin-aligned lattice. A schedule RAM selects which incoming 2 × 2 windows produce output. At exactly 2:1 the result is the even rows and columns, so the tests also include fractional ratios.
+2. **Rectify.** Map word `y·Wo+x` gives an inverse coordinate in the resized image. The low 16 bits hold horizontal position, the high 16 bits vertical position. Both are signed counts of 1/32 pixel. Coordinates clamp at the edge, then round down to that grid. Negative input fields clip to zero.
+3. **Interpolate.** For integer fractions `a,b` in 0…31, compute `T=(32−a)p00+a·p10` and `B=(32−a)p01+a·p11`. Each pass emits `((32−b)T+bB+512) >> 10`. Retaining both horizontal results at 13 bits and the final numerator at 18 bits avoids an extra rounding step.
+
+The [Python model](model/reference.py), [Vitis HLS source](src/hls/camera.cpp) and [SystemVerilog datapath](src/rtl/bilinear.sv) implement the same image convention. The RTL is the implementation used for the reported clock counts and area. The C++ baseline was tested natively. Vitis C/RTL co-simulation has a separate target and has not been run.
+
+## System architecture
+
+```mermaid
+flowchart TD
+    PS["ROS 2 host and four DDR buffers"] -->|"AXI4-Lite"| CTRL["Frame controller"]
+    CTRL -->|"Pass 1"| INPUT["Input burst reader"]
+    INPUT -->|"Serialized mono8"| WIN["Line RAM and resize window"]
+    WIN -->|"Four samples and fractions"| BLEND["Shared bilinear pipeline"]
+    BLEND -->|"Pass 1 bytes"| STORE["Intermediate writer"]
+    BLEND -->|"Pass 1 copy"| BANK["Four parity banks"]
+    STORE -->|"Final write response"| CTRL
+    CTRL -->|"Pass 2 after scan and response"| MAP["Map burst reader"]
+    MAP -->|"One coordinate pair"| BANK
+    BANK -->|"Four parallel reads"| BLEND
+    BLEND -->|"Pass 2 bytes"| OUT["Output writer"]
+    OUT -->|"Final write response"| CTRL
+```
+
+The two reader roles share a [burst reader](src/rtl/read_dma.sv). Both writer roles share a [byte packer and 32-word FIFO](src/rtl/write_dma.sv). A [controller](src/rtl/camera_top.sv) sequences passes. Within each pass, reading the next burst, processing the current samples and retiring earlier writes overlap. The clean benchmark recorded concurrent read and write handshakes on 14,396 resize clocks and 53,985 rectification clocks.
+
+**Why keep an entire intermediate image?** The first map entry can reference the last row. The [HLS baseline](src/hls/camera.cpp) handles that with four indexed intermediate loads per output. The [RTL](src/rtl/rectify_banks.sv) mirrors each resized byte into one of four banks by row and column parity. Each interior 2 × 2 window touches every bank exactly once, even for a random map. An arbitrary map therefore needs no external reads of the intermediate. Under identical clean bus service, identity, radial and shuffled maps took exactly the same number of clocks.
+
+**What crosses the boundary?** The [AXI4-Lite registers](src/rtl/control_regs.sv) accept four 32-bit DDR addresses, three width/height pairs and one start bit. The AXI memory port issues 32-bit INCR bursts of up to 16 beats. Images are tightly packed mono8. Bases are 64-byte aligned. Widths are multiples of four. Input is at most 1280 × 720 and strictly larger in each axis than the intermediate. Intermediate and output are each at most 640 × 360. The host [driver](host/driver.py) strips row padding, checks buffers and preserves the input header for [ROS 2 publication](host/ros2_node.py). See the [register map, signal ordering and width bounds](plans/modules.md).
+
+## Evaluation
+
+| Full frame, default pipeline | Cycles | Projected ms at 100 MHz | Minimum MHz for 30 fps |
+|---|---:|---:|---:|
+| Clean bus | 1,170,933 | 11.71 | 35.13 |
+| Random gaps | 1,306,026 | 13.06 | 39.18 |
+| Heavy stalls | 1,764,360 | 17.64 | 52.93 |
+
+**The bottleneck is now the input scan.** The clean job spent 4,481 cycles preparing schedules, 921,626 resizing and 244,826 rectifying. Resize accounts for 78.7% of the frame because the serializer consumes one input byte per clock. The map path accepts a burst of 16 pixels at one per clock, followed by an address gap. Two measured start-to-start periods were 1,170,949 clocks each, including the test driver's counter reads and restart. [Per-job measurements](results/split/rtl.csv) include counters, transfer counts, barrier times and stalls.
+
+The RTL transfers 2,304,000 payload bytes per benchmark frame, or 69.12 MB/s at 30 fps. The original four indexed loads add 921,600 logical byte reads per frame. That would bring the nominal total to 3,225,600 bytes. The mirror removes 28.6% of that logical traffic. HLS coalescing, alignment and memory-controller overhead can change physical bus traffic. No HLS speedup is inferred.
+
+| Xilinx 7-series synthesis | LUT1–6 | Flip-flops | DSP48E1 | RAMB18E1 | Clean cycles |
+|---|---:|---:|---:|---:|---:|
+| [Split, default](results/split/area.txt) | 1,752 | 1,021 | 9 | 119 | 1,170,933 |
+| [Compact](results/compact/area.txt) | 1,773 | 1,004 | 9 | 119 | 1,170,929 |
+
+Yosys mapped the flattened RTL with `synth_xilinx -family xc7 -noiopad`. The default uses 42.5% of the XC7Z020's 280 half-block RAMs and 4.1% of its 220 DSPs. The raw counts list six additional RAM32M primitives. These are synthesis estimates for the IP alone. [AMD device capacities](https://docs.amd.com/r/en-US/ug585-zynq-7000-SoC-TRM/PL-Resources-by-Device-Type) and [synthesis script](flow/synth.ys) define the comparison.
+
+Splitting the sampler isolates bank selection and horizontal products. It costs 17 extra flip-flops and four clocks per frame. The [compact](results/compact/path.txt) and [split](results/split/path.txt) Yosys path diagnostics show a shorter modeled path after the change. Several primitives have missing timing arcs, so the design needs routed timing analysis before making a frequency claim. The most useful next experiment would be two input lanes and a correspondingly banked line buffer, because even a zero-cost remap would leave nearly the whole input scan.
+
+## Where to inspect the evidence
+
+| Question | Artifacts |
+|---|---|
+| What was proposed and what changed? | [Original outline](plans/initial_plan.md), [milestones](plans/milestones.md), [decisions](docs/decisions.md) |
+| Can every permitted scale be scheduled? | [Independent integer oracle](tb/axis_tb.cpp), [232,540 axis pairs](results/axes.txt) |
+| Do the algorithms agree? | [Python unit tests](results/unit.txt), [46 native cases](results/native.txt), [generator](model/vectors.py), [HLS testbench](tb/hls_tb.cpp) |
+| Do stalls, completion and counts work? | [AXI testbench](tb/rtl_tb.cpp), [split log](results/split/rtl.txt), [compact log](results/compact/rtl.txt), [test protocol](plans/testbench.md) |
+| Can another person rebuild it? | [Makefile](Makefile), [tool versions](results/tools.txt), [instructions](docs/run.md), [checksums](results/checksums.sha256) |
+
+The project is a simulation and synthesis submission. It includes a tested reference backend and mock host tests. Live ROS 2 traffic, a PYNQ overlay, physical DDR behavior, routed timing and a PS-versus-PL board comparison are outside the measured results.

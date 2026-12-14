@@ -1,0 +1,15 @@
+/build/
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.pytest_cache/
+.Xil/
+*.jou
+*.log
+*.wdb
+*.vcd
+*.fst
+*.dcp
+.vscode/
+.DS_Store

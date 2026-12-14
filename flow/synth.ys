@@ -1,0 +1,7 @@
+read_verilog -sv src/rtl/*.sv
+hierarchy -check -top camera_top
+synth_xilinx -family xc7 -top camera_top -flatten -noiopad
+tee -o build/check.txt check -assert
+tee -o build/stat.json stat -json -tech xilinx -top camera_top
+tee -o build/area.txt stat -tech xilinx -top camera_top
+tee -o build/sta.txt sta

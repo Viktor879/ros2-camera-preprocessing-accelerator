@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CAM1 • Camera preprocessing on an FPGA</title>
+<style>
+:root{color-scheme:dark;--paper:#101617;--ink:#eef4ed;--muted:#a7b5b5;--line:#344346;--lime:#d8f578;--sky:#75cbda;}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.4 system-ui,sans-serif}main{width:min(1200px,92%);margin:auto;padding:24px 0 30px}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header,footer{color:var(--muted);font-size:13px}header{padding-bottom:12px;border-bottom:1px solid var(--line)}
+b,output{font-weight:600}header b{font:700 17px monospace;color:var(--lime);letter-spacing:.15em}
+h1{font-size:clamp(26px,3.1vw,43px);letter-spacing:-.04em;line-height:1.12;margin:22px 0 8px}h2{font-size:21px;letter-spacing:-.03em;margin:0}p{margin:0;color:var(--muted)}.images{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0 12px}figure{margin:0;min-width:0}figcaption{display:flex;align-items:center;justify-content:space-between;margin:0 0 8px;font-size:15px}
+small{color:var(--muted);font-size:13px}.plate{position:relative;overflow:hidden;background:#202b2e}
+img{display:block;width:100%;height:auto;aspect-ratio:16/9}.cross{position:absolute;width:17px;height:17px;pointer-events:none;border:2px solid var(--lime);box-shadow:0 0 0 2px black,inset 0 0 0 1px black;border-radius:50%;transform:translate(-50%,-50%)}
+#out{cursor:crosshair}.mono,output{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}
+#result{color:var(--lime)}.measure{display:grid;grid-template-columns:1.2fr 1.3fr 1.4fr 1fr;gap:12px;padding:12px 0 18px;border-bottom:1px solid var(--line)}
+.measure div span{display:block;margin-top:5px;font-size:clamp(13px,1.45vw,18px)}.measure small{display:block}
+section{padding:20px 0 12px}select,input{accent-color:var(--lime);font:inherit}select{background:var(--paper);color:var(--ink);border:1px solid #586769;border-radius:5px;padding:5px 10px;font-size:14px}
+.controls{display:flex;gap:20px;align-items:center;flex-wrap:wrap;font-size:14px}
+label{display:flex;align-items:center;gap:10px;color:var(--muted)}#clock{width:130px}#mhz{color:var(--ink);width:66px}#bar{display:flex;margin-top:15px;height:13px}
+#setup{background:#f7b380}#resize{background:var(--sky)}#rectify{background:var(--lime)}
+.labels{display:flex;gap:26px;flex-wrap:wrap;font-size:14px;margin:9px 0 14px}
+.labels span:nth-child(1){color:#f7b380}.labels span:nth-child(2){color:var(--sky)}.labels span:nth-child(3){color:var(--lime)}
+#rate{font-size:21px}#limit{color:var(--lime)}footer{border-top:1px solid var(--line);margin-top:8px;padding-top:14px}
+@media(max-width:740px){main{padding-top:12px}.images{grid-template-columns:1fr}.measure{grid-template-columns:1fr 1fr}.controls,.labels{gap:10px}p{font-size:14px}small{font-size:12px}.row{gap:9px}}
+</style></head>
+<body><main>
+<header><b>CAM1</b><span>NYU Tandon &nbsp; / &nbsp; Chaoyuan Pan and Manish Nadella</span></header>
+<h1>Camera resize and lens correction</h1>
+<p>The FPGA design reduces a 1280 × 720 test image to 640 × 360 and corrects barrel distortion. Select an output pixel to trace its four source samples.</p>
+<div class="images">
+<figure><figcaption><b>Resized frame</b><small>Pass 1 &nbsp; / &nbsp; RTL capture</small></figcaption>
+<div class="plate"><img id="mid" src="data:image/png;base64,@@resized@@" alt="Resized synthetic target showing barrel distortion"><i id="srcmark" class="cross"></i></div></figure>
+<figure><figcaption><b>Rectified frame</b><small id="matches">Pass 2 &nbsp; / &nbsp; RTL capture</small></figcaption>
+<div class="plate"><img tabindex="0" id="out" src="data:image/png;base64,@@rectified@@" alt="Rectified RTL output. Click or use arrow keys to inspect a pixel."><i id="dstmark" class="cross"></i></div></figure>
+</div>
+<div class="measure">
+<div><small>Output pixel (x, y)</small><span class="mono" id="xy"></span></div>
+<div><small>Source (u, v) in pixels</small><span class="mono" id="uv"></span></div>
+<div><small>Source samples by row</small><span class="mono" id="taps"></span></div>
+<div><small>Computed / RTL byte</small><span class="mono" id="result"></span></div>
+</div>
+<section>
+<div class="row"><h2>Can the kernel sustain 30 fps?</h2>
+<div class="controls"><label>AXI memory <select id="mode"><option value="clean">No extra stalls</option><option value="gaps">Random delays</option><option value="stress">Heavy stalls</option></select></label>
+<label>Clock <input aria-label="Assumed clock in megahertz" type="range" min="20" max="150" step="1" value="100" id="clock"><output id="mhz"></output></label></div></div>
+<div id="bar"><div id="setup"></div><div id="resize"></div><div id="rectify"></div></div>
+<div class="labels"><span id="setupText"></span><span id="resizeText"></span><span id="rectifyText"></span></div>
+<div class="row"><b id="rate"></b><span id="limit"></span></div>
+</section>
+<footer><span>Cycles come from RTL simulation. The clock is hypothetical. Rates exclude the host and ROS 2.</span><span>One synthetic frame &nbsp; / &nbsp; 230,400 pixels</span></footer>
+</main><script>
+const runs=@@rows@@;
+const el=id=>document.getElementById(id);
+const fmt=n=>n.toLocaleString('en-US');
+function speed(){
+ const r=runs[el('mode').value], hz=Number(el('clock').value);
+ el('mhz').textContent=hz+' MHz';
+ ['setup','resize','rectify'].forEach((id,i)=>{
+  el(id).style.width=(r[i]/r[3]*100)+'%';
+  el(id+'Text').textContent=['Setup','Resize','Rectify'][i]+' '+fmt(r[i])+' cycles';
+ });
+ const fps=hz*1e6/r[3];
+ el('rate').textContent=fmt(r[3])+' cycles   /   '+(1000/fps).toFixed(2)+' ms   /   '+fps.toFixed(1)+' fps';
+ el('limit').textContent=(fps>=30?'Within':'Over')+' the 33.33 ms budget at this clock';
+ el('limit').style.color=fps>=30?'var(--lime)':'#f7b380';
+}
+el('mode').onchange=speed;el('clock').oninput=speed;speed();
+function data(im){
+ const c=document.createElement('canvas');c.width=640;c.height=360;
+ const ctx=c.getContext('2d');ctx.drawImage(im,0,0);
+ return ctx.getImageData(0,0,640,360).data;
+}
+function calc(x,y,A,B){
+ const dx=x-319.5,dy=y-179.5,k=1-.22*((dx*dx+dy*dy)/(319.5**2+179.5**2));
+ const U=Math.floor((319.5+dx*k)*32),V=Math.floor((179.5+dy*k)*32);
+ const i=4*((V>>5)*640+(U>>5)),a=U&31,b=V&31;
+ const p=A[i],q=A[i+4],r=A[i+2560],s=A[i+2564];
+ const ref=(((32-a)*p+a*q)*(32-b)+((32-a)*r+a*s)*b+512)>>10;
+ return [U/32,V/32,p,q,r,s,ref,B[4*(640*y+x)]];
+}
+window.addEventListener('load',()=>{
+ const A=data(el('mid')),B=data(el('out'));let n=0,x=92,y=61;
+ for(let j=0;j<360;j++) for(let i=0;i<640;i++){
+  const v=calc(i,j,A,B); if(v[6]===v[7])n++;
+ }
+ el('matches').textContent=fmt(n)+' / 230,400 RTL bytes match';
+ function mark(key,a,b){
+  el(key).style.left=(a+.5)*100/640+'%';el(key).style.top=(b+.5)*100/360+'%';
+ }
+ function show(){
+  x=Math.max(0,Math.min(x,639));y=Math.max(0,Math.min(y,359));
+  const [u,v,p,q,r,s,ref,got]=calc(x,y,A,B);
+  el('xy').textContent=x+', '+y;el('uv').textContent=u+', '+v;
+  el('taps').textContent='['+p+', '+q+'] ['+r+', '+s+']';el('result').textContent=ref+' / '+got;
+  mark('srcmark',u,v);mark('dstmark',x,y);
+ }
+ el('out').onclick=e=>{const bounds=e.target.getBoundingClientRect();
+  x=Math.floor((e.clientX-bounds.left)/bounds.width*640);
+  y=Math.floor((e.clientY-bounds.top)/bounds.height*360);show();};
+ el('out').onkeydown=e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+ if(d){e.preventDefault();x+=d[0];y+=d[1];show();}};
+ show();
+});
+</script></body></html>

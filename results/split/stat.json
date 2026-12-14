@@ -1,0 +1,66 @@
+{
+   "creator": "Yosys 0.71 (git sha1 b4c586fd3, Release, Clang /workspace/YoWASP/yosys/wasi-sdk-33.0-x86_64-linux/share/cmake/../..//bin/clang++ 22.1.0)",
+   "invocation": "stat -json -tech xilinx -top camera_top ",
+   "modules": {
+      "\\camera_top": {
+         "num_wires":         3834,
+         "num_wire_bits":     25689,
+         "num_pub_wires":     172,
+         "num_pub_wire_bits": 1635,
+         "num_ports":         44,
+         "num_port_bits":     274,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         3219,
+         "num_submodules":       0,
+         "num_cells_by_type": {
+            "$scopeinfo": 12,
+            "BUFG": 1,
+            "CARRY4": 182,
+            "DSP48E1": 9,
+            "FDRE": 1016,
+            "FDSE": 5,
+            "INV": 117,
+            "LUT2": 400,
+            "LUT3": 185,
+            "LUT4": 294,
+            "LUT5": 463,
+            "LUT6": 410,
+            "RAM32M": 6,
+            "RAMB18E1": 119
+         },
+         "estimated_num_lc": 1352
+      }
+   },
+      "design": {
+         "num_wires":         3834,
+         "num_wire_bits":     25689,
+         "num_pub_wires":     172,
+         "num_pub_wire_bits": 1635,
+         "num_ports":         44,
+         "num_port_bits":     274,
+         "num_memories":      0,
+         "num_memory_bits":   0,
+         "num_processes":     0,
+         "num_cells":         3219,
+         "num_submodules":       0,
+         "num_cells_by_type": {
+            "$scopeinfo": 12,
+            "BUFG": 1,
+            "CARRY4": 182,
+            "DSP48E1": 9,
+            "FDRE": 1016,
+            "FDSE": 5,
+            "INV": 117,
+            "LUT2": 400,
+            "LUT3": 185,
+            "LUT4": 294,
+            "LUT5": 463,
+            "LUT6": 410,
+            "RAM32M": 6,
+            "RAMB18E1": 119
+         },
+         "estimated_num_lc": 1352
+      }
+}

@@ -1,0 +1,15 @@
+test_fault_handling (test_host.Host.test_fault_handling) ... ok
+test_map (test_host.Host.test_map) ... ok
+test_mmio (test_host.Host.test_mmio) ... ok
+test_padded_rows_and_stamp (test_host.Host.test_padded_rows_and_stamp) ... ok
+test_refuse_bad_buffers (test_host.Host.test_refuse_bad_buffers) ... ok
+test_clamp (test_reference.Golden.test_clamp) ... ok
+test_field_order (test_reference.Golden.test_field_order) ... ok
+test_origins (test_reference.Golden.test_origins) ... ok
+test_phases (test_reference.Golden.test_phases) ... ok
+test_round_only_once (test_reference.Golden.test_round_only_once) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.031s
+
+OK

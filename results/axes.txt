@@ -1,0 +1,2 @@
+PASS axis max=1280 pairs=38320 marks=10973760 table_entries=30088320 mismatches=0
+PASS axis max=720 pairs=194220 marks=31168740 table_entries=85600680 mismatches=0
