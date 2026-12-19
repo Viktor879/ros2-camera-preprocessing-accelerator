@@ -13,6 +13,7 @@ A case succeeds only if every expected output exists, no extra data was written,
 | Arithmetic | [Five unit tests](../tb/test_reference.py) cover early-rounding errors, half ties, field order, clipping, exact rational locations and 1,024 fraction pairs. | [Unit log](../results/unit.txt) |
 | Host | [Five mock tests](../tb/test_host.py) check padding, encoding, header retention, map construction, DMA synchronization, geometry, overlap, timeouts and errors. | [Unit log](../results/unit.txt) |
 | HLS source | [Native C++ harness](../tb/hls_tb.cpp) runs resize alone, rectification with the golden intermediate, then the integrated top. FIFO underflow and residual tokens fail. Inverted expected bytes expose missing writes. Sentinels guard the unused tail. | [46 cases](../results/native.txt) |
+| Bank addressing | [Bank test](../tb/bank_tb.cpp) writes two address patterns, permutes all reads and checks page transitions and output retention. | [Bank log](../results/bank.txt) |
 | Coordinate generator | [Verilator unit test](../tb/axis_tb.cpp) compiles each RAM size, invokes it for every supported pair and reads each table entry. The oracle divides `32·j·source` by `destination` and checks the time to ready, mark location, fraction and final count. | [115,689,000 table entries](../results/axes.txt) |
 | End to end | [AXI harness](../tb/rtl_tb.cpp) drives only top-level pins. Both build variants run the same seeded jobs. | [Default](../results/split/rtl.csv) and [compact](../results/compact/rtl.csv) |
 | Synthesis | [Yosys](../flow/synth.ys) maps both versions to 7-series primitives. The report script rejects a failed structural check, missing BRAMs or incomplete jobs. | [Mapped resource comparison](../results/summary.md) |
@@ -38,7 +39,7 @@ The synthetic lens test renders a grid and rings through a radial model `r_d = r
 
 ## Bus checks
 
-Each build executes 46 distinct inputs plus nine additional jobs. These cover two injected response faults and recovery, a stressed near-unity frame, two consecutive restarts, gaps and stress for the full radial map, and stress for the shuffled map.
+The bus driver changes inputs during the high phase, evaluates the falling-edge input registers and checks handshakes immediately before the next rising edge. Only static timing analysis checks physical delays. Each build executes 46 distinct inputs plus nine additional jobs. These cover two injected response faults and recovery, a stressed near-unity frame, two consecutive restarts, gaps and stress for the full radial map, and stress for the shuffled map.
 
 - Lite writes separate address from data in both orders. The driver checks byte strobes, delayed responses, invalid offsets, illegal geometry, misaligned bases, configuration changes and attempted restart during processing.
 - The memory model checks the next legal address, transfer size and burst length on each request, as well as the 4 KiB rule. It verifies write strobes and WLAST, permits data before AW, and checks that held VALID payloads stay stable.

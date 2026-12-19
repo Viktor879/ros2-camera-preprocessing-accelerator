@@ -1,16 +1,39 @@
-// Four parity banks, exactly one copy of the resized image.
-// Pass 1 and pass 2 are mutually exclusive, so each bank needs one address port.
-module pixel_bank (
+// Each independent array is at most 32K deep. This keeps the 7-series
+// implementation out of the 64K x 1 dedicated RAMB36E1 cascade mode.
+(* keep_hierarchy = "yes" *)
+module pixel_segment #(parameter integer AW = 15) (
     input wire clk, we, re,
-    input wire [15:0] addr,
+    input wire [AW-1:0] addr,
     input wire [7:0] data,
     output reg [7:0] q
 );
-    (* ram_style = "block" *) reg [7:0] mem [0:57599];
+    (* ram_style = "block" *) reg [7:0] mem [0:(1<<AW)-1];
     always @(posedge clk) begin
         if (we) mem[addr]<=data;
         if (re) q<=mem[addr];
     end
+endmodule
+
+// Four parity banks, exactly one copy of the resized image. Per bank,
+// 32768 + 16384 + 8192 + 256 = 57600 byte addresses (0 through 0xe0ff).
+// The selector advances on the same read edge as the synchronous RAM.
+// It stays fixed across stalls and writes, preserving the one-cycle read.
+module pixel_bank (
+    input wire clk, we, re,
+    input wire [15:0] addr,
+    input wire [7:0] data,
+    output wire [7:0] q
+);
+    wire [1:0] page = !addr[15] ? 2'd0 : !addr[14] ? 2'd1 :
+                      !addr[13] ? 2'd2 : 2'd3;
+    wire [7:0] q0,q1,q2,q3;
+    reg [1:0] read_page;
+    always @(posedge clk) if (re) read_page <= page;
+    pixel_segment #(.AW(15)) p0(clk,we && page==0,re && page==0,addr[14:0],data,q0);
+    pixel_segment #(.AW(14)) p1(clk,we && page==1,re && page==1,addr[13:0],data,q1);
+    pixel_segment #(.AW(13)) p2(clk,we && page==2,re && page==2,addr[12:0],data,q2);
+    pixel_segment #(.AW(8))  p3(clk,we && page==3,re && page==3,addr[7:0],data,q3);
+    assign q = read_page==0 ? q0 : read_page==1 ? q1 : read_page==2 ? q2 : q3;
 endmodule
 
 module rectify_banks (

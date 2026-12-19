@@ -10,7 +10,7 @@ import sys
 
 import numpy as np
 
-from assessment import render_assessment, update_checksums
+from assessment import render_assessment, update_checksums, update_readme
 
 b=Path('build')
 dest=b/'evidence'
@@ -51,7 +51,13 @@ def rtl(folder, label):
         (out/name).write_text('\n'.join(line.rstrip() for line in lines).rstrip()+'\n')
     path=(folder/'sta.txt').read_text()
     # Keep all warnings about missing primitives plus the actual first path.
-    prefix=path.split('Warning: Endpoint')[0].split('Arrival histogram:')[0].rstrip()
+    # Preserve the top-level excerpt even when per-memory STA appears first.
+    prefix=path.split('Warning: Endpoint')[0]
+    top=prefix.rfind("Latest arrival time in 'camera_top'")
+    if top >= 0:
+        prefix=prefix[top:]
+    prefix=prefix.split('Arrival histogram:')[0].rstrip()
+    prefix="Partial top-level STA. Memory submodules and missing arcs limit this estimate.\n"+prefix
     note='\n\nFull output in the build directory. Unmodeled endpoint warnings: '+str(path.count('Warning: Endpoint'))
     (out/'path.txt').write_text(prefix+note+'\n')
     cells=json.loads((folder/'stat.json').read_text())['design']['num_cells_by_type']
@@ -67,6 +73,8 @@ def main():
     p.add_argument('--save',action='store_true')
     opt=p.parse_args()
     dest.mkdir(parents=True,exist_ok=True)
+    require((b/'bank.txt').read_text().strip() ==
+            'PASS addresses=57600 reads=115240 hold_checks=86400 mismatches=0', 'bank regression')
     axes=(b/'axes.txt').read_text()
     require('pairs=38320 ' in axes and 'pairs=194220 ' in axes
             and axes.count('mismatches=0')==2, 'axis regression')
@@ -77,18 +85,19 @@ def main():
     c,small=rtl(b/'compact','compact')
     require([(r['case'],r['profile'],r['seed']) for r in a]==
             [(r['case'],r['profile'],r['seed']) for r in c],'paired experiments')
-    for f in ['unit.txt','axes.txt','native.txt','resized.png','rectified.png','CAM1_Demo.html']:
+    for f in ['unit.txt','axes.txt','bank.txt','native.txt','resized.png','rectified.png','CAM1_Demo.html']:
         shutil.copyfile(b/f,dest/f)
     tools=[sys.version.splitlines()[0],'NumPy '+np.__version__,
            version(os.getenv('CXX','c++'),'--version'),
            version(os.getenv('VERILATOR') or shutil.which('verilator') or 'verilator-cli','--version'),
            version(os.getenv('YOSYS') or shutil.which('yosys') or 'yowasp-yosys','-V')]
     (dest/'tools.txt').write_text('\n'.join(tools)+'\n')
-    routed = Path('results/vivado')
-    if routed.is_dir():
-        shutil.copytree(routed, dest/'vivado', dirs_exist_ok=True)
-    elif (dest/'vivado').is_dir():
-        shutil.rmtree(dest/'vivado')
+    for name in ('vivado', 'registered'):
+        routed = Path('results') / name
+        if (dest/name).is_dir():
+            shutil.rmtree(dest/name)
+        if routed.is_dir():
+            shutil.copytree(routed, dest/name)
     metrics=json.loads((b/'optical.json').read_text())
     def total(k): return sum(int(r[k]) for r in a)
     periods=[int(r['start_period']) for r in a if int(r['start_period'])]
@@ -116,6 +125,7 @@ The benchmark uses 1280 × 720 mono8 input, a 640 × 360 intermediate and 640 ×
 ## Verification
 
 - [Python and host](unit.txt) passed 10 tests. [Native C++](native.txt) passed 46 cases with both standalone passes and the integrated kernel.
+- [Pixel bank](bank.txt) completed 115,240 synchronous reads and 86,400 retention checks with zero mismatches across all 57,600 addresses.
 - [Axis tests](axes.txt) checked every table entry for 38,320 horizontal and 194,220 vertical dimension pairs against exact division.
 - [Split RTL](split/rtl.csv) passed {len(a)} jobs, comparing {total('mid_bytes'):,} intermediate and {total('out_bytes'):,} output bytes with zero mismatches. That covers {total('ar'):,} read bursts and {total('aw'):,} write bursts. Two jobs intentionally inject response errors and check that the error flag is set.
 - [Compact RTL](compact/rtl.csv) passed the same {len(c)} jobs. Both configurations check every transferred byte, burst address, response barrier and output count. The matching [split log](split/rtl.txt) and [compact log](compact/rtl.txt) record completion.
@@ -141,7 +151,7 @@ Read and write beats completed on the same edge in {int(r['rw_same_cycle_p1']):,
 |---|---:|---:|---:|---:|---:|
 {chr(10).join(synthesis)}
 
-The totals count primitives after flattened synthesis without pads. Distributed memories are listed separately in the raw reports. Both [split](split/check.txt) and [compact](compact/check.txt) structural checks passed. The [split path](split/path.txt) and [compact path](compact/path.txt) are partial timing diagnostics with missing arcs. Neither establishes timing closure. The Part C table uses Vivado implementation evidence when available.
+The totals count primitives after synthesis without pads, including the preserved memory submodules. Distributed memories are listed separately in the raw reports. Both [split](split/check.txt) and [compact](compact/check.txt) structural checks passed. The [split path](split/path.txt) and [compact path](compact/path.txt) are partial timing diagnostics with missing arcs. Neither establishes timing closure. The Part C table uses Vivado implementation evidence when available.
 
 [Tool versions](tools.txt) and the [test protocol](../plans/testbench.md) identify how to regenerate these measurements.
 """
@@ -149,6 +159,7 @@ The totals count primitives after flattened synthesis without pads. Distributed 
     update_checksums(dest)
     if opt.save:
         shutil.copytree(dest,'results',dirs_exist_ok=True)
+        update_readme(Path('results'))
     print('Verified both RTL builds, native baseline, host tests, counts and reports.')
     print('Review',('results' if opt.save else 'build/evidence')+'/summary.md')
 

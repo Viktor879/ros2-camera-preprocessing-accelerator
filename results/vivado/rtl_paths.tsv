@@ -1,0 +1,9 @@
+group	delay	slack_ns	source	destination
+input	max	3.734	s_axi_wstrb[2]	sampled_s_axi_wstrb_reg[2]/D
+input	min	3.404	m_axi_rdata[19]	sampled_m_axi_rdata_reg[19]/D
+internal	max	0.558	sampled_s_axi_araddr_reg[6]/C	core/regs/rdata_reg[9]/D
+internal	min	0.036	core/resize/mx/frac_reg[0]/C	core/resize/mx/frac_reg[1]/D
+output	max	2.398	core/wr/remaining_reg[10]/C	m_axi_awlen[1]
+output	min	0.616	core/rd/araddr_reg[2]/C	m_axi_araddr[2]
+feedthrough	max	NA	-	-
+feedthrough	min	NA	-	-

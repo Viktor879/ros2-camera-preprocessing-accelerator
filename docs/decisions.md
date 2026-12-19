@@ -20,9 +20,9 @@ A 2:1-only block could discard every other column and row without doing any weig
 
 ## A result that changed the implementation
 
-An early look at the compact interpolation path exposed a bank-selection multiplexer feeding horizontal arithmetic on the same modeled path. The default adds a register boundary after sample selection and another after the four products. Both configurations remain buildable through `SPLIT_BLEND`. In the same synthesis flow the [compact diagnostic](../results/compact/path.txt) reports a latest modeled arrival of 9,378 tool units and the [split diagnostic](../results/split/path.txt) reports 4,409. The tool lacks timing arcs for some primitives. These values motivate a routed comparison. The maximum frequency is still unknown.
+An early look at the compact interpolation path exposed a bank-selection multiplexer feeding horizontal arithmetic on the same modeled path. The default adds a register boundary after sample selection and another after the four products. Both configurations remain buildable through `SPLIT_BLEND`. In the same synthesis flow the [compact diagnostic](../results/compact/path.txt) reports a latest modeled arrival of 7,878 tool units and the [split diagnostic](../results/split/path.txt) reports 3,302. The tool lacks timing arcs for some primitives. These values motivate a routed comparison. The maximum frequency is still unknown.
 
-The split implementation added 17 discrete flip-flops, used 21 fewer LUT primitives and added four clean-frame clocks. The implementation retains one input neighborhood per enabled clock. The dominant cost is reading the entire input at one byte per cycle. If the design needs a higher frame rate, two adjacent source lanes are a more promising next experiment than further shortening the setup schedule.
+The split implementation added 17 discrete flip-flops, used 26 fewer LUT primitives and added four clean-frame clocks. The implementation retains one input neighborhood per enabled clock. The dominant cost is reading the entire input at one byte per cycle. If the design needs a higher frame rate, two adjacent source lanes are a more promising next experiment than further shortening the setup schedule.
 
 ## A boundary condition exposed by the tests
 
@@ -31,3 +31,12 @@ At the largest legal reduction, only four intermediate pixels are required. In t
 ## Scope and attribution
 
 The course's [AI-assisted workflow](https://sdrangan.github.io/hwdesign/docs/projects/ai_workflow.html) informed this build. AI assistance extended the original outline into code, tests and documentation. The included runs cover the reference, native C++, host mocks, clocked RTL and Yosys synthesis. They do not certify calibration for a particular camera or include board measurements. The [vendor scripts](run.md) are provided for additional validation. No third-party image dataset or precompiled camera IP is needed.
+
+## Timing revision
+
+The preceding standalone implementation failed hold at the AXI input. The reported worst path from `s_axi_wdata[19]` to `regs/d_reg[19]/D` had 0.275 ns of data delay and 1.647 ns of clock skew. The registered trial also stopped at placement with REQP-1962 on the pixel RAM cascade. These observations motivated two independent RTL changes.
+
+- The input registers in [camera_top](../src/rtl/camera_top.sv) capture the entire incoming bus on the falling edge. At a nominal 10 ns period, an upstream source launches at 0 ns, changes the interface within 0.2 to 1.0 ns and holds it through the 10 ns handshake. The nominal capture is at 5 ns. Both rising-to-falling and falling-to-rising paths must meet setup and hold under actual skew. There is no multicycle or false-path exception. A source that can change its signals late in the high phase requires new timing analysis. A generic AXI handshake alone does not guarantee this interface timing.
+- Each [parity bank](../src/rtl/rectify_banks.sv) uses four smaller synchronous memories. The largest has 15 address bits. This removes the need for the 64K × 1 cascade that triggered the ADDR15 check and avoids rounding every bank to 65,536 entries. A registered page index selects the matching read data without adding a pipeline clock. The single-bank test checks all addresses twice and exercises back-to-back reads across each boundary.
+
+The input stage costs 100 falling-edge registers in the Yosys netlist. The two 55-job RTL regressions preserve the previous burst, count and cycle traces. These results verify the logic under the timing assumptions. The routed results and their coverage are assessed separately in [Part C](../results/summary.md#part-c-goal-versus-result).

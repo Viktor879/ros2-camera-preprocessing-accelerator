@@ -36,15 +36,16 @@ synth-compact: | build
 test: quick rtl
 demo: rtl
 	$(PYTHON) flow/demo.py
-reproduce: test axes compact synth synth-compact demo
+reproduce: test axes bank compact synth synth-compact demo
 	$(PYTHON) flow/report.py
 evidence: reproduce
 	$(PYTHON) flow/report.py --save
 csim hls cosim export: vectors
 	mkdir -p build/vitis
 	cd build/vitis && HLS_STAGE=$(if $(filter hls,$@),synth,$@) $(VITIS_RUN) --mode hls --tcl ../../flow/hls.tcl
-route route-evidence: | build
-	$(PYTHON) flow/route_report.py --vivado "$(VIVADO)" $(if $(filter route-evidence,$@),--publish)
+.PHONY: registered-evidence
+route route-evidence registered-evidence: | build
+	$(PYTHON) flow/route_report.py --vivado "$(VIVADO)" $(if $(filter registered-evidence,$@),--registered) $(if $(filter %-evidence,$@),--publish)
 clean:
 	rm -rf build
 
@@ -55,3 +56,10 @@ verify:
 .PHONY: axes
 axes: | build
 	bash flow/axes.sh
+
+.PHONY: bank
+bank: | build
+	@v="$${VERILATOR:-verilator}"; if ! command -v "$$v" >/dev/null; then v=verilator-cli; fi; \
+	"$$v" --cc --exe --top-module pixel_bank --Mdir build/bank -CFLAGS "-std=c++17 -O2" src/rtl/rectify_banks.sv "$(CURDIR)/tb/bank_tb.cpp"
+	$(MAKE) -C build/bank -f Vpixel_bank.mk -j2 CXX="$(CXX)" LINK="$(CXX)" PYTHON3="$(PYTHON)"
+	build/bank/Vpixel_bank | tee build/bank.txt

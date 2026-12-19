@@ -1,6 +1,6 @@
 # Module and interface contracts
 
-The implemented RTL top is [camera_top.sv](../src/rtl/camera_top.sv). All modules share the rising edge of `clk`, with active-low synchronous `rst_n`. Apply reset with the bus quiescent. There is one frame in flight. A pass transfers a token only when valid and ready are both high at an edge. All dimensions below are width × height. Python shapes reverse the order.
+The implemented RTL top is [camera_top.sv](../src/rtl/camera_top.sv). The core and handshakes use the rising edge of `clk`. The 100 input bits including synchronous `rst_n` go through falling-edge registers. Assert active-low reset with the bus quiescent across a falling edge followed by a rising edge. Deassert with the same input timing as the data bus. At 100 MHz the assumed 50% duty cycle provides nominal 5 ns half-cycles. The host must meet the 0.2 to 1.0 ns launch window, and data must stay stable from falling-edge sampling through the rising-edge handshake. There is one frame in flight. A pass transfers a token only when valid and ready are both high at an edge. All dimensions below are width × height. Python shapes reverse the order.
 
 ## Pixel arithmetic
 
@@ -85,7 +85,7 @@ Strict reduction guarantees that the last source floor is at most `Wi−2` and n
 
 ## How four banks handle arbitrary maps
 
-Each cell contains one pixel. Select a bank with `2·(y mod 2)+(x mod 2)` and a cell with `320·floor(y/2)+floor(x/2)`. A 2 × 2 interior window always has four different parity pairs. An odd origin moves the even neighbor to the next cell or cell row. Edge replication selects the same sample twice instead of incrementing past an edge. The four 57,600-byte banks total 230,400 bytes. The fixed physical stride permits shifts by 8 and 6 in place of a general multiply.
+Each cell contains one pixel. Select a bank with `2·(y mod 2)+(x mod 2)` and a cell with `320·floor(y/2)+floor(x/2)`. A 2 × 2 interior window always has four different parity pairs. An odd origin moves the even neighbor to the next cell or cell row. Edge replication selects the same sample twice instead of incrementing past an edge. The four 57,600-byte banks total 230,400 bytes. The fixed physical stride permits shifts by 8 and 6 in place of a general multiply. Each bank has four independent segments of 32,768, 16,384, 8,192 and 256 bytes. The read selector and selected memory update together on read enable. A stall freezes both.
 
 Writing one bank in pass 1 and reading all four in pass 2 eliminates read/write conflicts. A producing task freezes when the writer FIFO fills. All valid bits, data, fractions, taps and parity metadata hold together until the pipeline advances. The output writer can drain independently. A full-frame barrier is essential because map entry zero may read the final intermediate row.
 

@@ -1,0 +1,6 @@
+create_clock -name cam_clk -period 10.000000 [get_ports clk]
+set_property HD.CLK_SRC BUFGCTRL_X0Y0 [get_ports clk]
+set_input_delay -clock cam_clk -min 0.200 [get_ports -filter {DIRECTION == IN && NAME != clk}]
+set_input_delay -clock cam_clk -max 1.000 [get_ports -filter {DIRECTION == IN && NAME != clk}]
+set_output_delay -clock cam_clk -min -0.200 [all_outputs]
+set_output_delay -clock cam_clk -max 1.000 [all_outputs]

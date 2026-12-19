@@ -168,20 +168,22 @@ struct Driver {
     Vcamera_top d;
     Bus bus;
     Driver() {
-        d.clk=0; d.rst_n=0;
+        d.clk=1; d.rst_n=0;
         d.s_axi_awvalid=d.s_axi_wvalid=d.s_axi_bready=0;
         d.s_axi_arvalid=d.s_axi_rready=0;
+        d.eval();
         for (int i=0;i<5;i++) tick();
         d.rst_n=1;
         tick();
     }
     void tick() {
-        d.clk=0;
+        // Change the source after the previous rising edge, then hold
+        // every input through falling-edge capture and rising-edge transfer.
         bus.drive(d);
         d.eval();
+        d.clk=0; d.eval();
         bus.sample(d);
         d.clk=1; d.eval();
-        d.clk=0; d.eval();
     }
     uint64_t wr(uint8_t reg,uint32_t data,int split=0,int resp=0,int strb=15) {
         check(d.s_axi_awready && d.s_axi_wready,"Lite write not ready");

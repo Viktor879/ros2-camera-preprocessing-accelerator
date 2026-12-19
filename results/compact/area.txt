@@ -1,30 +1,141 @@
 13. Printing statistics.
 
+=== $paramod\pixel_segment\AW=s32'00000000000000000000000000001000 ===
+
+        +----------Local Count, excluding submodules.
+        |
+       10 wires
+      171 wire bits
+        6 public wires
+       27 public wire bits
+        6 ports
+       27 port bits
+        1 cells
+        1   RAMB18E1
+
+   Estimated number of LCs:          0
+
+=== $paramod\pixel_segment\AW=s32'00000000000000000000000000001101 ===
+
+        +----------Local Count, excluding submodules.
+        |
+       14 wires
+      320 wire bits
+        6 public wires
+       32 public wire bits
+        6 ports
+       32 port bits
+        2 cells
+        2   RAMB36E1
+
+   Estimated number of LCs:          0
+
+=== $paramod\pixel_segment\AW=s32'00000000000000000000000000001110 ===
+
+        +----------Local Count, excluding submodules.
+        |
+       22 wires
+      609 wire bits
+        6 public wires
+       33 public wire bits
+        6 ports
+       33 port bits
+        4 cells
+        4   RAMB36E1
+
+   Estimated number of LCs:          0
+
+=== $paramod\pixel_segment\AW=s32'00000000000000000000000000001111 ===
+
+        +----------Local Count, excluding submodules.
+        |
+       38 wires
+     1186 wire bits
+        6 public wires
+       34 public wire bits
+        6 ports
+       34 port bits
+        8 cells
+        8   RAMB36E1
+
+   Estimated number of LCs:          0
+
 === camera_top ===
 
         +----------Local Count, excluding submodules.
         |
-     4265 wires
-    26043 wire bits
-      165 public wires
-     1579 public wire bits
+     3325 wires
+     7298 wire bits
+      199 public wires
+     1737 public wire bits
        44 ports
       274 port bits
-     3217 cells
-       12   $scopeinfo
+     2677 cells
+       13   $scopeinfo
         1   BUFG
       182   CARRY4
         9   DSP48E1
-      999   FDRE
+      991   FDRE
+      100   FDRE_1
         5   FDSE
       110   INV
-      418   LUT2
-      175   LUT3
-      322   LUT4
-      464   LUT5
-      394   LUT6
-        1   MUXF7
+      302   LUT2
+      201   LUT3
+      154   LUT4
+      349   LUT5
+      251   LUT6
         6   RAM32M
-      119   RAMB18E1
+        3   RAMB18E1
+       16 submodules
+        4   $paramod\pixel_segment\AW=s32'00000000000000000000000000001000
+        4   $paramod\pixel_segment\AW=s32'00000000000000000000000000001101
+        4   $paramod\pixel_segment\AW=s32'00000000000000000000000000001110
+        4   $paramod\pixel_segment\AW=s32'00000000000000000000000000001111
 
-   Estimated number of LCs:       1355
+   Estimated number of LCs:        955
+
+=== design hierarchy ===
+
+        +----------Count including submodules.
+        |
+     2737 camera_top
+        1 $paramod\pixel_segment\AW=s32'00000000000000000000000000001000
+        2 $paramod\pixel_segment\AW=s32'00000000000000000000000000001101
+        4 $paramod\pixel_segment\AW=s32'00000000000000000000000000001110
+        8 $paramod\pixel_segment\AW=s32'00000000000000000000000000001111
+
+        +----------Count including submodules.
+        |
+     3661 wires
+    16442 wire bits
+      295 public wires
+     2241 public wire bits
+      140 ports
+      778 port bits
+        - memories
+        - memory bits
+        - processes
+     2737 cells
+       13   $scopeinfo
+        1   BUFG
+      182   CARRY4
+        9   DSP48E1
+      991   FDRE
+      100   FDRE_1
+        5   FDSE
+      110   INV
+      302   LUT2
+      201   LUT3
+      154   LUT4
+      349   LUT5
+      251   LUT6
+        6   RAM32M
+        7   RAMB18E1
+       56   RAMB36E1
+       16 submodules
+        4   $paramod\pixel_segment\AW=s32'00000000000000000000000000001000
+        4   $paramod\pixel_segment\AW=s32'00000000000000000000000000001101
+        4   $paramod\pixel_segment\AW=s32'00000000000000000000000000001110
+        4   $paramod\pixel_segment\AW=s32'00000000000000000000000000001111
+
+   Estimated number of LCs:        955

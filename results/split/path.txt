@@ -1,25 +1,10 @@
-13. Executing STA pass (static timing analysis).
-Warning: Module 'FDRE' has no timing arcs!
-Warning: Module 'CARRY4' has no timing arcs!
-Warning: Module 'RAM32M' has no timing arcs!
-Warning: Module 'FDSE' has no timing arcs!
-Warning: Cell type '$scopeinfo' not recognised! Ignoring.
-Latest arrival time in 'camera_top' is 4409:
-    4409 $flatten\sampler.$src/rtl/bilinear.sv:14$mul$573 (DSP48E1.A)
-           $abc$134790$aiger$o11409
-    4155 $auto$abc_ops_reintegrate.cc:722:reintegrate$135079 (LUT6.I3->O)
-           $techmap137066$auto$abc_ops_reintegrate.cc:722:reintegrate$135038.A [3]
-    3748 $abc$134790$lut$aiger134789$32607 (LUT2.I1->O)
-           $techmap136433$abc$134790$lut$aiger134789$32607.A [1]
-    3621 $abc$134790$lut$aiger134789$31408 (LUT4.I3->O)
-           $techmap136432$abc$134790$lut$aiger134789$31408.A [3]
-    3494 $abc$134790$lut$aiger134789$31404 (LUT6.I2->O)
-           $techmap136426$abc$134790$lut$aiger134789$31404.A [2]
-    3022 $abc$134790$lut$aiger134789$31395 (LUT6.I2->O)
-           $techmap136422$abc$134790$lut$aiger134789$31395.A [2]
-    2550 mirror.b01.mem.0.15 (RAMB18E1.CLKBWRCLK->DOBDO)
-           \mirror.b00.clk
-      96 $auto$clkbufmap.cc:268:execute$137387 (BUFG.I->O)
+Partial top-level STA. Memory submodules and missing arcs limit this estimate.
+Latest arrival time in 'camera_top' is 3302:
+    3302 $flatten\core.\sampler.$src/rtl/bilinear.sv:58$mul$688 (DSP48E1.A)
+           \core.sampler.prod2 [0]
+    3048 $flatten\core.\sampler.$src/rtl/bilinear.sv:14$mul$680 (DSP48E1.CLK->P)
+           \core.clk
+      96 $auto$clkbufmap.cc:268:execute$208766 (BUFG.I->O)
        0   \clk (<primary input>)
 
-Full output in the build directory. Unmodeled endpoint warnings: 173
+Full output in the build directory. Unmodeled endpoint warnings: 49

@@ -20,7 +20,7 @@ The viewer regenerates the analytic coordinates and checks all 230,400 output sa
 
 “Our original HLS version uses four indexed loads for this sample. We can avoid those external reads because the resized frame needs only 230,400 bytes. We split it into banks for even and odd rows and columns. Any two adjacent rows and columns give us a different bank for each of the four pixels. That lets us read all four at once, even if the next map coordinate is far away.”
 
-Use [the raw CSV](../results/split/rtl.csv) to point out that identity, lens and shuffled maps all take 1,170,933 clocks with clean bus service. The default design occupies 119 of 280 RAMB18 equivalents on the target family member. This is the principal resource tradeoff.
+Use [the raw CSV](../results/split/rtl.csv) to point out that identity, lens and shuffled maps all take 1,170,933 clocks with clean bus service. The Yosys mapping of the default design uses 119 of 280 RAMB18 equivalents on the target family member. This is the principal resource tradeoff.
 
 ## 4. Challenge the frame-rate claim
 

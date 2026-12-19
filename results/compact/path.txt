@@ -1,28 +1,14 @@
-14. Executing STA pass (static timing analysis).
-Warning: Module 'FDRE' has no timing arcs!
-Warning: Module 'CARRY4' has no timing arcs!
-Warning: Module 'RAM32M' has no timing arcs!
-Warning: Module 'FDSE' has no timing arcs!
-Warning: Module 'MUXF7' has no timing arcs!
-Warning: Cell type '$scopeinfo' not recognised! Ignoring.
-Latest arrival time in 'camera_top' is 9378:
-    9378 $flatten\sampler.$src/rtl/bilinear.sv:58$mul$658 (DSP48E1.A)
-           $abc$134128$aiger$i24586
-    6978 $auto$maccmap.cc:308:maccmap$4923 (DSP48E1.A->P)
-           $abc$134128$aiger$o6379
-    4155 $auto$abc_ops_reintegrate.cc:722:reintegrate$134452 (LUT6.I3->O)
-           $techmap136406$auto$abc_ops_reintegrate.cc:722:reintegrate$134359.A [3]
-    3748 $abc$134128$lut$aiger134127$33991 (LUT2.I1->O)
-           $techmap135628$abc$134128$lut$aiger134127$33991.A [1]
-    3621 $abc$134128$lut$aiger134127$32312 (LUT5.I4->O)
-           $techmap135627$abc$134128$lut$aiger134127$32312.A [4]
-    3494 $abc$134128$lut$aiger134127$32307 (LUT6.I2->O)
-           $techmap135620$abc$134128$lut$aiger134127$32307.A [2]
-    3022 $abc$134128$lut$aiger134127$32298 (LUT6.I2->O)
-           $techmap135616$abc$134128$lut$aiger134127$32298.A [2]
-    2550 mirror.b11.mem.0.15 (RAMB18E1.CLKBWRCLK->DOBDO)
-           \mirror.b00.clk
-      96 $auto$clkbufmap.cc:268:execute$136727 (BUFG.I->O)
+Partial top-level STA. Memory submodules and missing arcs limit this estimate.
+Latest arrival time in 'camera_top' is 7878:
+    7878 $flatten\core.\sampler.$src/rtl/bilinear.sv:58$mul$809 (DSP48E1.A)
+           $abc$206062$aiger$i3172
+    5478 $auto$maccmap.cc:308:maccmap$5226 (DSP48E1.B->P)
+           $abc$206062$aiger$o1030
+    2788 $auto$abc_ops_reintegrate.cc:722:reintegrate$206426 (LUT3.I1->O)
+           \core.resize.fx [0]
+    2550 core.resize.mx.mem.0.0 (RAMB18E1.CLKBWRCLK->DOBDO)
+           \core.clk
+      96 $auto$clkbufmap.cc:268:execute$208075 (BUFG.I->O)
        0   \clk (<primary input>)
 
-Full output in the build directory. Unmodeled endpoint warnings: 173
+Full output in the build directory. Unmodeled endpoint warnings: 33

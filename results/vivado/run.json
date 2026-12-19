@@ -1,0 +1,58 @@
+{
+  "context": "ooc",
+  "missing_path_groups": [],
+  "tool": "2026.1",
+  "part": "xc7z020clg484-1",
+  "period_ns": 10.0,
+  "inputs": {
+    "src/rtl/axis_marks.sv": "1139070c8ddad009d4a081220f92383b3391d714654058eefa018365947b7c19",
+    "src/rtl/bilinear.sv": "9ebca44348f0a1f4132b733125983a1b765e497591d48649fc8742997c9e0188",
+    "src/rtl/camera_top.sv": "1c5b6f1a662b1bf19746e07fc4f31603323c3b666765c8fc4cab77804bec995b",
+    "src/rtl/control_regs.sv": "1d849d9389744261afb6c30e12d1c9c71e6c1ac986f505aa6d706e180350976c",
+    "src/rtl/read_dma.sv": "90f220d1d3720c85937a36b86cef15c0153e4b4695df6f2f439bbdc7e316cb11",
+    "src/rtl/rectify_banks.sv": "beed6475ac47368a7329a9be485e0a608be7c4cb5d508fd7e35f1168c04fee81",
+    "src/rtl/resize_window.sv": "3973afce4437fb647c20281a1211323faf65bab1c8c845705c7429cdb4ae5877",
+    "src/rtl/write_dma.sv": "2dc86e5f7af5920bb9355e94f9d2d009028b5083feb9a2e386ad4350b7c498cb",
+    "flow/route.tcl": "9a8b29b55314b6c129af9e79954f434d3af41aa7e4a06377fc6614c012b452eb"
+  },
+  "reports": {
+    "rtl_timing.rpt": "6024170c19c96bffc990503a85c1b7882f5c5c6a0bdabcdfd83f36ae6954b434",
+    "rtl_utilization.rpt": "cad990766529e7f5faffa4f632ab4c299c2e40a6dc116c9a27f1604703c13590",
+    "rtl_route.rpt": "3f369790101b903b638be3409c9432820ee9961b20ea445635a0e4dee4d18220",
+    "rtl_constraints.rpt": "a969a7fd57507f04efe99ea512f90f6be4dd09b33791ed9dd927484c3145ce43",
+    "rtl_constraints.xdc": "a6faea10c3f350ff59da2cf063e51f84e4fd98f106959b4711a6042b7a8a3393",
+    "rtl_run.tsv": "2868ba0ff5bb6eeb7a93d7d224c1f273f709161c2a14dd62391bd77e6215922c",
+    "rtl_paths.tsv": "f8e10734e8434165e49e4ff6082061ed93b89bb1e8e721fac0e0bc9f6f705d91"
+  },
+  "timing": {
+    "wns": 0.558,
+    "tns": 0.0,
+    "setup_fail": 0.0,
+    "setup_total": 5500.0,
+    "whs": 0.036,
+    "ths": 0.0,
+    "hold_fail": 0.0,
+    "hold_total": 5500.0,
+    "wpws": 3.75,
+    "tpws": 0.0,
+    "pulse_fail": 0.0,
+    "pulse_total": 1380.0
+  },
+  "coverage": {
+    "no_clock": 0,
+    "unconstrained_internal_endpoints": 0,
+    "loops": 0,
+    "no_input_delay": 0,
+    "no_output_delay": 0,
+    "partial_input_delay": 0,
+    "partial_output_delay": 0
+  },
+  "routed": false,
+  "closed": false,
+  "utilization": {
+    "LUTs (logic + memory)": 1351,
+    "Registers": 1206,
+    "DSP48E1": 4,
+    "RAMB18 equivalents": 119
+  }
+}

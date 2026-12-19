@@ -1,0 +1,9 @@
+group	delay	slack_ns	source	destination
+input	max	3.287	launch_reg[87]/C	dut/sampled_m_axi_rdata_reg[28]/D
+input	min	4.901	launch_reg[23]/C	dut/sampled_s_axi_wdata_reg[13]/D
+internal	max	0.779	dut/sampled_m_axi_bvalid_reg/C	dut/core/wr/get_reg[1]/R
+internal	min	0.049	dut/core/wr/pack_q_reg[12]/C	dut/core/wr/fifo_reg_0_31_12_17/RAMA/I
+output	max	4.101	dut/core/wr/remaining_reg[7]/C	capture_reg[126]/D
+output	min	0.053	dut/core/rd/araddr_reg[16]/C	capture_reg[57]/D
+feedthrough	max	NA	-	-
+feedthrough	min	NA	-	-

@@ -4,7 +4,26 @@
 
 A two-pass FPGA block downsamples a 1280 × 720 monochrome frame, then corrects lens distortion at 640 × 360. The target is 30 frames/s. A host supplies the frame and a reusable calibration map. The accelerator writes both the intermediate and the corrected image, so a mismatch can be traced to one pass.
 
-**Result.** Both RTL pipelines passed 55 jobs each. The default pipeline matched 2,364,188 intermediate and 1,926,968 output bytes exactly. It took 1,170,933 clocks per full frame without inserted stalls and 1,764,360 with heavy stalls. At an assumed 100 MHz these correspond to **11.71 ms and 17.64 ms**, inside a 33.33 ms kernel budget. The clocks are measured in simulation. The [Part C assessment](results/summary.md#part-c-goal-versus-result) records clock, cycle and resource status. Board throughput and camera-to-publisher latency remain unmeasured.
+<!-- CAM1 measurements -->
+## Implementation results
+
+The default split design targets **30 frames/s** at **100 MHz** on the XC7Z020-1. Both variants passed 55 RTL jobs each. The default matched 2,364,188 intermediate bytes and 1,926,968 output bytes exactly.
+
+**Registered timing fixture.** Vivado fully routed the accelerator with on-chip input and output registers at **100 MHz**, with +0.779 ns setup slack and +0.049 ns hold slack. [Timing report](results/registered/rtl_timing.rpt) · [Route status](results/registered/rtl_route.rpt)
+
+The [simulated clean start interval](results/split/rtl.csv) was 1,170,949 cycles, which projects to **85.40 frames/s** at that clock. Heavy stalls took 1,764,360 cycles, or 17.64 ms per job (**56.68 frames/s** by reciprocal latency). These are kernel projections. Physical DDR, ROS 2 and live camera throughput remain unmeasured.
+
+**Standalone IP.** 181 nets flagged as antennas/islands. The timing report shows +0.558 ns setup and +0.036 ns hold. **Standalone timing remains unverified.** [Timing report](results/vivado/rtl_timing.rpt) · [Route status](results/vivado/rtl_route.rpt)
+
+| Resource | IP budget | [Standalone](results/vivado/rtl_utilization.rpt) | [IP + fixture](results/registered/rtl_utilization.rpt) |
+|---|---:|---:|---:|
+| LUTs (logic + memory) | 2,660 | 1,351 | 1,452 |
+| Registers | 2,660 | 1,206 | 1,479 |
+| DSP48E1 | 12 | 4 | 4 |
+| RAMB18 equivalents | 128 | 119 | 119 |
+
+[Part C goal versus result](results/summary.md#part-c-goal-versus-result) · [Timing and memory changes](docs/decisions.md#timing-revision)
+<!-- End CAM1 measurements -->
 
 | Resized frame with simulated barrel distortion | Corrected frame from the RTL |
 |---|---|
@@ -60,6 +79,8 @@ The two reader roles share a [burst reader](src/rtl/read_dma.sv). Both writer ro
 
 **What crosses the boundary?** The [AXI4-Lite registers](src/rtl/control_regs.sv) accept four 32-bit DDR addresses, three width/height pairs and one start bit. The AXI memory port issues 32-bit INCR bursts of up to 16 beats. Images are tightly packed mono8. Bases are 64-byte aligned. Widths are multiples of four. Input is at most 1280 × 720 and strictly larger in each axis than the intermediate. Intermediate and output are each at most 640 × 360. The host [driver](host/driver.py) strips row padding, checks buffers and preserves the input header for [ROS 2 publication](host/ros2_node.py). See the [register map, signal ordering and width bounds](plans/modules.md).
 
+**AXI timing.** All 100 input bits, including reset, are sampled on the falling edge. The next rising edge transfers data and updates the core. This assumes a synchronous source that launches after the preceding rising edge and meets the documented 0.2 to 1.0 ns input window. See the [half-cycle constraints and memory changes](docs/decisions.md#timing-revision) and [timing comparison](docs/run.md#diagnosing-setup-and-hold-at-the-axi-boundary).
+
 ## IP performance and resource budgets
 
 The project targets **30 frames/s** for 1280 × 720 to 640 × 360 mono8 preprocessing. The design clock target is **100 MHz (10 ns)** on the **XC7Z020-1**. The end-to-end frame deadline is 33.33 ms. The 2,000,000-cycle kernel budget uses 20 ms of that deadline at 100 MHz and leaves 13.33 ms for software and additional system overhead. The full-frame clean target of 1,250,000 cycles covers 921,600 source pixels at one scan cycle per byte, 230,400 map words at peak one per cycle and about 98,000 cycles for schedule setup, burst boundaries, pipeline drain and restart. These are evaluation limits for the final IP established during the grading revision.
@@ -85,12 +106,12 @@ For Yosys, total LUTs conservatively count one LUT per LUT1–LUT6 primitive and
 
 The RTL transfers 2,304,000 payload bytes per benchmark frame, or 69.12 MB/s at 30 fps. The original four indexed loads add 921,600 logical byte reads per frame. That would bring the nominal total to 3,225,600 bytes. The mirror removes 28.6% of that logical traffic. HLS coalescing, alignment and memory-controller overhead can change physical bus traffic. No HLS speedup is inferred.
 
-| Xilinx 7-series synthesis | LUT1–6 | Flip-flops | DSP48E1 | RAMB18E1 | Clean cycles |
+| Xilinx 7-series synthesis | LUT1–6 | Flip-flops | DSP48E1 | RAMB18 equivalents | Clean cycles |
 |---|---:|---:|---:|---:|---:|
-| [Split, default](results/split/area.txt) | 1,752 | 1,021 | 9 | 119 | 1,170,933 |
-| [Compact](results/compact/area.txt) | 1,773 | 1,004 | 9 | 119 | 1,170,929 |
+| [Split, default](results/split/area.txt) | 1,231 | 1,113 | 9 | 119 | 1,170,933 |
+| [Compact](results/compact/area.txt) | 1,257 | 1,096 | 9 | 119 | 1,170,929 |
 
-Yosys mapped the flattened RTL with `synth_xilinx -family xc7 -noiopad`. The default uses 42.5% of the XC7Z020's 280 half-block RAMs and 4.1% of its 220 DSPs. The raw counts list six additional RAM32M primitives. These are synthesis estimates for the IP alone. [AMD device capacities](https://docs.amd.com/r/en-US/ug585-zynq-7000-SoC-TRM/PL-Resources-by-Device-Type) and [synthesis script](flow/synth.ys) define the comparison.
+Yosys mapped the RTL with the memory segments preserved using `synth_xilinx -family xc7 -noiopad`. Each version maps to 56 RAMB36E1s and 7 RAMB18E1s. The default uses 42.5% of the XC7Z020's 280 half-block RAMs and 4.1% of its 220 DSPs. The raw counts list six additional RAM32M primitives. These are synthesis estimates for the IP alone. [AMD device capacities](https://docs.amd.com/r/en-US/ug585-zynq-7000-SoC-TRM/PL-Resources-by-Device-Type) and [synthesis script](flow/synth.ys) define the comparison.
 
 Splitting the sampler isolates bank selection and horizontal products. It costs 17 extra flip-flops and four clocks per frame. The [compact](results/compact/path.txt) and [split](results/split/path.txt) Yosys path diagnostics show a shorter modeled path after the change. Several primitives have missing timing arcs, so the design needs routed timing analysis before making a frequency claim. The most useful next experiment would be two input lanes and a correspondingly banked line buffer, because even a zero-cost remap would leave nearly the whole input scan.
 
@@ -104,4 +125,4 @@ Splitting the sampler isolates bank selection and horizontal products. It costs 
 | Do stalls, completion and counts work? | [AXI testbench](tb/rtl_tb.cpp), [split log](results/split/rtl.txt), [compact log](results/compact/rtl.txt), [test protocol](plans/testbench.md) |
 | Can another person rebuild it? | [Makefile](Makefile), [tool versions](results/tools.txt), [instructions](docs/run.md), [checksums](results/checksums.sha256) |
 
-The project is a simulation and synthesis submission. It includes a tested reference backend and mock host tests. The implementation assessment covers only the standalone IP under the documented constraints. Live ROS 2 traffic, a PYNQ overlay, physical DDR behavior and a PS-versus-PL board comparison remain outside the measured results.
+The project is a simulation and synthesis submission. It includes a tested reference backend and mock host tests. The [timing comparison](docs/run.md#diagnosing-setup-and-hold-at-the-axi-boundary) keeps the standalone IP assessment separate from a registered on-chip test fixture. A passing fixture alone leaves the standalone I/O contract unverified. Live ROS 2 traffic, a PYNQ overlay, physical DDR behavior and a PS-versus-PL board comparison remain outside the measured results.

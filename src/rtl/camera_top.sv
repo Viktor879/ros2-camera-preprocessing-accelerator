@@ -24,6 +24,124 @@ module camera_top #(parameter integer SPLIT_BLEND=1) (
     output wire m_axi_wlast, m_axi_wvalid, input wire m_axi_wready,
     input wire [1:0] m_axi_bresp, input wire m_axi_bvalid, output wire m_axi_bready
 );
+
+    // Inputs launch at the upstream rising edge and settle before the
+    // falling edge under the 0.2..1.0 ns contract at 100 MHz. Capture
+    // them together here. The next rising edge still performs each AXI
+    // transfer. Both half-cycle paths are timed, with no exceptions.
+    reg sampled_rst_n;
+    reg [7:0] sampled_s_axi_awaddr;
+    reg sampled_s_axi_awvalid;
+    reg [31:0] sampled_s_axi_wdata;
+    reg [3:0] sampled_s_axi_wstrb;
+    reg sampled_s_axi_wvalid;
+    reg sampled_s_axi_bready;
+    reg [7:0] sampled_s_axi_araddr;
+    reg sampled_s_axi_arvalid;
+    reg sampled_s_axi_rready;
+    reg sampled_m_axi_arready;
+    reg [31:0] sampled_m_axi_rdata;
+    reg [1:0] sampled_m_axi_rresp;
+    reg sampled_m_axi_rlast;
+    reg sampled_m_axi_rvalid;
+    reg sampled_m_axi_awready;
+    reg sampled_m_axi_wready;
+    reg [1:0] sampled_m_axi_bresp;
+    reg sampled_m_axi_bvalid;
+    always @(negedge clk) begin
+        sampled_rst_n <= rst_n;
+        sampled_s_axi_awaddr <= s_axi_awaddr;
+        sampled_s_axi_awvalid <= s_axi_awvalid;
+        sampled_s_axi_wdata <= s_axi_wdata;
+        sampled_s_axi_wstrb <= s_axi_wstrb;
+        sampled_s_axi_wvalid <= s_axi_wvalid;
+        sampled_s_axi_bready <= s_axi_bready;
+        sampled_s_axi_araddr <= s_axi_araddr;
+        sampled_s_axi_arvalid <= s_axi_arvalid;
+        sampled_s_axi_rready <= s_axi_rready;
+        sampled_m_axi_arready <= m_axi_arready;
+        sampled_m_axi_rdata <= m_axi_rdata;
+        sampled_m_axi_rresp <= m_axi_rresp;
+        sampled_m_axi_rlast <= m_axi_rlast;
+        sampled_m_axi_rvalid <= m_axi_rvalid;
+        sampled_m_axi_awready <= m_axi_awready;
+        sampled_m_axi_wready <= m_axi_wready;
+        sampled_m_axi_bresp <= m_axi_bresp;
+        sampled_m_axi_bvalid <= m_axi_bvalid;
+    end
+
+    camera_core #(.SPLIT_BLEND(SPLIT_BLEND)) core (
+        .clk(clk),
+        .rst_n(sampled_rst_n),
+        .s_axi_awaddr(sampled_s_axi_awaddr),
+        .s_axi_awvalid(sampled_s_axi_awvalid),
+        .s_axi_awready(s_axi_awready),
+        .s_axi_wdata(sampled_s_axi_wdata),
+        .s_axi_wstrb(sampled_s_axi_wstrb),
+        .s_axi_wvalid(sampled_s_axi_wvalid),
+        .s_axi_wready(s_axi_wready),
+        .s_axi_bresp(s_axi_bresp),
+        .s_axi_bvalid(s_axi_bvalid),
+        .s_axi_bready(sampled_s_axi_bready),
+        .s_axi_araddr(sampled_s_axi_araddr),
+        .s_axi_arvalid(sampled_s_axi_arvalid),
+        .s_axi_arready(s_axi_arready),
+        .s_axi_rdata(s_axi_rdata),
+        .s_axi_rresp(s_axi_rresp),
+        .s_axi_rvalid(s_axi_rvalid),
+        .s_axi_rready(sampled_s_axi_rready),
+        .m_axi_araddr(m_axi_araddr),
+        .m_axi_arlen(m_axi_arlen),
+        .m_axi_arsize(m_axi_arsize),
+        .m_axi_arburst(m_axi_arburst),
+        .m_axi_arvalid(m_axi_arvalid),
+        .m_axi_arready(sampled_m_axi_arready),
+        .m_axi_rdata(sampled_m_axi_rdata),
+        .m_axi_rresp(sampled_m_axi_rresp),
+        .m_axi_rlast(sampled_m_axi_rlast),
+        .m_axi_rvalid(sampled_m_axi_rvalid),
+        .m_axi_rready(m_axi_rready),
+        .m_axi_awaddr(m_axi_awaddr),
+        .m_axi_awlen(m_axi_awlen),
+        .m_axi_awsize(m_axi_awsize),
+        .m_axi_awburst(m_axi_awburst),
+        .m_axi_awvalid(m_axi_awvalid),
+        .m_axi_awready(sampled_m_axi_awready),
+        .m_axi_wdata(m_axi_wdata),
+        .m_axi_wstrb(m_axi_wstrb),
+        .m_axi_wlast(m_axi_wlast),
+        .m_axi_wvalid(m_axi_wvalid),
+        .m_axi_wready(sampled_m_axi_wready),
+        .m_axi_bresp(sampled_m_axi_bresp),
+        .m_axi_bvalid(sampled_m_axi_bvalid),
+        .m_axi_bready(m_axi_bready)
+    );
+endmodule
+
+module camera_core #(parameter integer SPLIT_BLEND=1) (
+    input wire clk, rst_n,
+    input wire [7:0] s_axi_awaddr,
+    input wire s_axi_awvalid, output wire s_axi_awready,
+    input wire [31:0] s_axi_wdata, input wire [3:0] s_axi_wstrb,
+    input wire s_axi_wvalid, output wire s_axi_wready,
+    output wire [1:0] s_axi_bresp, output wire s_axi_bvalid, input wire s_axi_bready,
+    input wire [7:0] s_axi_araddr,
+    input wire s_axi_arvalid, output wire s_axi_arready,
+    output wire [31:0] s_axi_rdata, output wire [1:0] s_axi_rresp,
+    output wire s_axi_rvalid, input wire s_axi_rready,
+
+    output wire [31:0] m_axi_araddr, output wire [7:0] m_axi_arlen,
+    output wire [2:0] m_axi_arsize, output wire [1:0] m_axi_arburst,
+    output wire m_axi_arvalid, input wire m_axi_arready,
+    input wire [31:0] m_axi_rdata, input wire [1:0] m_axi_rresp,
+    input wire m_axi_rlast, m_axi_rvalid, output wire m_axi_rready,
+    output wire [31:0] m_axi_awaddr, output wire [7:0] m_axi_awlen,
+    output wire [2:0] m_axi_awsize, output wire [1:0] m_axi_awburst,
+    output wire m_axi_awvalid, input wire m_axi_awready,
+    output wire [31:0] m_axi_wdata, output wire [3:0] m_axi_wstrb,
+    output wire m_axi_wlast, m_axi_wvalid, input wire m_axi_wready,
+    input wire [1:0] m_axi_bresp, input wire m_axi_bvalid, output wire m_axi_bready
+);
     assign m_axi_arsize=3'd2;
     assign m_axi_awsize=3'd2;
     assign m_axi_arburst=2'b01;
