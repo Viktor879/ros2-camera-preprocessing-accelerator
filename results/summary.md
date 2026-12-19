@@ -5,6 +5,8 @@ The benchmark uses 1280 × 720 mono8 input, a 640 × 360 intermediate and 640 ×
 <!-- Begin Part C assessment -->
 ## Part C goal versus result
 
+**Split synthesis.** [Text](split/area.txt) and [JSON](split/stat.json) agree on **1,255 LUTs** (1,231 logic + 24 distributed RAM), **1,113 flip-flops**, 9 DSP48E1s and 119 RAMB18 equivalents. [Cell counts and Vivado results](part-c.md)
+
 The limits below apply to the default split RTL. The [README](../README.md#ip-performance-and-resource-budgets) explains the allocations.
 
 | Criterion | Goal | Measured or derived result | Status |
@@ -13,10 +15,10 @@ The limits below apply to the default split RTL. The [README](../README.md#ip-pe
 | Full-frame gaps latency (cycles) | ≤ 2,000,000 | **1,306,026** [RTL CSV](split/rtl.csv), +693,974 headroom | Met (RTL simulation) |
 | Full-frame stress latency (cycles) | ≤ 2,000,000 | **1,764,360** [RTL CSV](split/rtl.csv), +235,640 headroom | Met (RTL simulation) |
 | Repeated clean start-to-start period (cycles) | ≤ 1,250,000 | **1,170,949** [RTL CSV](split/rtl.csv), +79,051 headroom | Met (RTL simulation) |
-| LUTs (logic + memory) | ≤ 2,660 | **1,255** [Yosys counts](split/stat.json), +1,405 headroom | Met (synthesis) |
-| Registers | ≤ 2,660 | **1,113** [Yosys counts](split/stat.json), +1,547 headroom | Met (synthesis) |
-| DSP48E1 | ≤ 12 | **9** [Yosys counts](split/stat.json), +3 headroom | Met (synthesis) |
-| RAMB18 equivalents | ≤ 128 | **119** [Yosys counts](split/stat.json), +9 headroom | Met (synthesis) |
+| LUTs (logic + memory) | ≤ 2,660 | **1,255** [Text](split/area.txt) and [JSON](split/stat.json), +1,405 headroom | Met (synthesis) |
+| Registers | ≤ 2,660 | **1,113** [Text](split/area.txt) and [JSON](split/stat.json), +1,547 headroom | Met (synthesis) |
+| DSP48E1 | ≤ 12 | **9** [Text](split/area.txt) and [JSON](split/stat.json), +3 headroom | Met (synthesis) |
+| RAMB18 equivalents | ≤ 128 | **119** [Text](split/area.txt) and [JSON](split/stat.json), +9 headroom | Met (synthesis) |
 | Clock with registered I/O | 100 MHz / 10.000 ns | 100.00 MHz, WNS +0.779 ns, WHS +0.049 ns, TNS 0.000 ns, THS 0.000 ns, WPWS +3.750 ns. [Timing](registered/rtl_timing.rpt) | Met in fixture |
 | Registered routing and constraints | Complete, zero flags | Fully routed, no routing errors, 0 constraint flags. [Route](registered/rtl_route.rpt) and [checks](registered/rtl_constraints.rpt) | Met |
 | IP + fixture LUTs (logic + memory) | ≤ 2,660 | **1,452** [Vivado](registered/rtl_utilization.rpt), +1,208 headroom | Met (including fixture) |
@@ -70,11 +72,11 @@ Read and write beats completed on the same edge in 14,396 resize cycles and 53,9
 
 ## Xilinx 7-series mapping
 
-| Sampler | LUT1–6 | Flip-flops | DSP48E1 | 18 Kb RAM equivalents | Clean cycles |
+| Sampler | LUT incl. RAM | Flip-flops | DSP48E1 | 18 Kb RAM equivalents | Clean cycles |
 |---|---:|---:|---:|---:|---:|
-| [split](split/area.txt) | 1,231 | 1,113 | 9 | 119 | 1,170,933 |
-| [compact](compact/area.txt) | 1,257 | 1,096 | 9 | 119 | 1,170,929 |
+| [split](split/area.txt) | 1,255 | 1,113 | 9 | 119 | 1,170,933 |
+| [compact](compact/area.txt) | 1,281 | 1,096 | 9 | 119 | 1,170,929 |
 
-The totals count primitives after synthesis without pads, including the preserved memory submodules. Distributed memories are listed separately in the raw reports. Both [split](split/check.txt) and [compact](compact/check.txt) structural checks passed. The [split path](split/path.txt) and [compact path](compact/path.txt) are partial timing diagnostics with missing arcs. Neither establishes timing closure. The Part C table uses Vivado implementation evidence when available.
+The totals count primitives after synthesis without pads, including the preserved memory submodules. Total LUTs include four LUTs per RAM32M. Both [split](split/check.txt) and [compact](compact/check.txt) structural checks passed. The [split path](split/path.txt) and [compact path](compact/path.txt) are partial timing diagnostics with missing arcs. Neither establishes timing closure. The Part C table uses Vivado implementation evidence when available.
 
 [Tool versions](tools.txt) and the [test protocol](../plans/testbench.md) identify how to regenerate these measurements.

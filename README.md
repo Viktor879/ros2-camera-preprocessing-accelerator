@@ -4,10 +4,16 @@
 
 A two-pass FPGA block downsamples a 1280 × 720 monochrome frame, then corrects lens distortion at 640 × 360. The target is 30 frames/s. A host supplies the frame and a reusable calibration map. The accelerator writes both the intermediate and the corrected image, so a mismatch can be traced to one pass.
 
+[**Part C evidence**](results/part-c.md) · [Goal comparison](results/summary.md#part-c-goal-versus-result)
+
+Raw reports at revision [`3587d13740`](https://github.com/Viktor879/ros2-camera-preprocessing-accelerator/tree/3587d13740640c0522ccf2687ffb7ea4b3c518f0/results) · [Yosys text](https://github.com/Viktor879/ros2-camera-preprocessing-accelerator/blob/3587d13740640c0522ccf2687ffb7ea4b3c518f0/results/split/area.txt) · [Yosys JSON](https://github.com/Viktor879/ros2-camera-preprocessing-accelerator/blob/3587d13740640c0522ccf2687ffb7ea4b3c518f0/results/split/stat.json) · [Registered timing](https://github.com/Viktor879/ros2-camera-preprocessing-accelerator/blob/3587d13740640c0522ccf2687ffb7ea4b3c518f0/results/registered/rtl_timing.rpt) · [Standalone routing](https://github.com/Viktor879/ros2-camera-preprocessing-accelerator/blob/3587d13740640c0522ccf2687ffb7ea4b3c518f0/results/vivado/rtl_route.rpt)
+
 <!-- CAM1 measurements -->
 ## Implementation results
 
 The default split design targets **30 frames/s** at **100 MHz** on the XC7Z020-1. Both variants passed 55 RTL jobs each. The default matched 2,364,188 intermediate bytes and 1,926,968 output bytes exactly.
+
+**Split synthesis.** [Text](results/split/area.txt) and [JSON](results/split/stat.json) agree on **1,255 LUTs** (1,231 logic + 24 distributed RAM), **1,113 flip-flops**, 9 DSP48E1s and 119 RAMB18 equivalents. [Cell counts and Vivado results](results/part-c.md)
 
 **Registered timing fixture.** Vivado fully routed the accelerator with on-chip input and output registers at **100 MHz**, with +0.779 ns setup slack and +0.049 ns hold slack. [Timing report](results/registered/rtl_timing.rpt) · [Route status](results/registered/rtl_route.rpt)
 
@@ -106,14 +112,14 @@ For Yosys, total LUTs conservatively count one LUT per LUT1–LUT6 primitive and
 
 The RTL transfers 2,304,000 payload bytes per benchmark frame, or 69.12 MB/s at 30 fps. The original four indexed loads add 921,600 logical byte reads per frame. That would bring the nominal total to 3,225,600 bytes. The mirror removes 28.6% of that logical traffic. HLS coalescing, alignment and memory-controller overhead can change physical bus traffic. No HLS speedup is inferred.
 
-| Xilinx 7-series synthesis | LUT1–6 | Flip-flops | DSP48E1 | RAMB18 equivalents | Clean cycles |
+| Xilinx 7-series synthesis | LUT incl. RAM | Flip-flops | DSP48E1 | RAMB18 equivalents | Clean cycles |
 |---|---:|---:|---:|---:|---:|
-| [Split, default](results/split/area.txt) | 1,231 | 1,113 | 9 | 119 | 1,170,933 |
-| [Compact](results/compact/area.txt) | 1,257 | 1,096 | 9 | 119 | 1,170,929 |
+| [Split, default](results/split/area.txt) | 1,255 | 1,113 | 9 | 119 | 1,170,933 |
+| [Compact](results/compact/area.txt) | 1,281 | 1,096 | 9 | 119 | 1,170,929 |
 
-Yosys mapped the RTL with the memory segments preserved using `synth_xilinx -family xc7 -noiopad`. Each version maps to 56 RAMB36E1s and 7 RAMB18E1s. The default uses 42.5% of the XC7Z020's 280 half-block RAMs and 4.1% of its 220 DSPs. The raw counts list six additional RAM32M primitives. These are synthesis estimates for the IP alone. [AMD device capacities](https://docs.amd.com/r/en-US/ug585-zynq-7000-SoC-TRM/PL-Resources-by-Device-Type) and [synthesis script](flow/synth.ys) define the comparison.
+Yosys mapped the RTL with the memory segments preserved using `synth_xilinx -family xc7 -noiopad`. Each version maps to 56 RAMB36E1s and 7 RAMB18E1s. The default uses 42.5% of the XC7Z020's 280 half-block RAMs and 4.1% of its 220 DSPs. Each total includes 24 LUTs for six RAM32M primitives. These are synthesis estimates for the IP alone. [AMD device capacities](https://docs.amd.com/r/en-US/ug585-zynq-7000-SoC-TRM/PL-Resources-by-Device-Type) and [synthesis script](flow/synth.ys) define the comparison.
 
-Splitting the sampler isolates bank selection and horizontal products. It costs 17 extra flip-flops and four clocks per frame. The [compact](results/compact/path.txt) and [split](results/split/path.txt) Yosys path diagnostics show a shorter modeled path after the change. Several primitives have missing timing arcs, so the design needs routed timing analysis before making a frequency claim. The most useful next experiment would be two input lanes and a correspondingly banked line buffer, because even a zero-cost remap would leave nearly the whole input scan.
+Splitting the sampler isolates bank selection and horizontal products. It costs 17 extra flip-flops and four clocks per frame. The [compact](results/compact/path.txt) and [split](results/split/path.txt) Yosys path diagnostics show a shorter modeled path after the change. Missing timing arcs make these diagnostics insufficient for a clock claim. The [Vivado comparison](results/part-c.md) reports routing and slacks for each environment. The most useful next experiment would be two input lanes and a correspondingly banked line buffer, because even a zero-cost remap would leave nearly the whole input scan.
 
 ## Where to inspect the evidence
 

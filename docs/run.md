@@ -65,7 +65,7 @@ make verify
 
 `make route` runs Vivado and writes a fresh work directory under `build/vendor/` with a generated XDC and setup, hold, pulse width, route and utilization reports. `make route-evidence` also publishes the compact reports under `results/vivado/` and updates the Part C table and checksums. A completed run with a negative slack or a constraint problem records a failed assessment. If operating at a slower clock, set `PERIOD_NS` to the period actually tested. The table still compares it with the original 10 ns target.
 
-Commit `results/vivado/`, `results/summary.md` and `results/checksums.sha256` together. If the route was run from an exported snapshot on ECS, copy those back into the matching checkout and run `make verify` there. Keep the Vivado logs and working files under `build/`. The project does not include a PYNQ bitstream. HLS reports describe the indexed-memory baseline. Vivado reports from this flow describe the banked RTL.
+Commit the two Vivado report folders, `README.md`, `results/summary.md`, `results/part-c.md` and `results/checksums.sha256` together. If the route was run from an exported snapshot on ECS, copy those back into the matching checkout and run `make verify` there. Keep the Vivado logs and working files under `build/`. The project does not include a PYNQ bitstream. HLS reports describe the indexed-memory baseline. Vivado reports from this flow describe the banked RTL.
 
 See [NYU's EDA server guide](https://sdrangan.github.io/hwdesign/docs/support/nyuremote/launching.html) and [AMD's timing-summary command reference](https://docs.amd.com/r/en-US/ug835-vivado-tcl-commands/report_timing_summary).
 
@@ -104,3 +104,12 @@ Run `make route-evidence` and then `make registered-evidence` sequentially with 
 - In each `rtl_paths.tsv`, min is hold and max is setup. Input, internal and output rows select boundary-to-core, core-to-core and core-to-boundary paths. Feedthrough is optional since direct combinational paths may be absent. Missing required groups prevent a pass. Inspect the full summary for failing endpoints, total slack and pulse-width checks. A failed standalone result remains failed even if a registered environment closes.
 
 The two implementation targets refresh the README measurements and the Part C table from the report files. The integrity check covers the sources and saved results. A passing checksum check by itself does not establish timing closure.
+
+## Cross-checking Part C
+
+Run `make verify` with Python 3.9 or newer. It compares the whole-design primitive counts
+in each Yosys text/JSON pair, re-reads saved Vivado results, and checks the goal table
+and [resource calculations](../results/part-c.md). A successful verification means
+the records agree. Read the separate timing decision for each implementation.
+`make evidence` regenerates the simulations and both Yosys mappings. Use the Vivado
+targets above to regenerate implementation data after RTL changes.

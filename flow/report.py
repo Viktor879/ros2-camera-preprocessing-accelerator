@@ -10,6 +10,7 @@ import sys
 
 import numpy as np
 
+from evidence import read_cells, totals
 from assessment import render_assessment, update_checksums, update_readme
 
 b=Path('build')
@@ -60,10 +61,7 @@ def rtl(folder, label):
     prefix="Partial top-level STA. Memory submodules and missing arcs limit this estimate.\n"+prefix
     note='\n\nFull output in the build directory. Unmodeled endpoint warnings: '+str(path.count('Warning: Endpoint'))
     (out/'path.txt').write_text(prefix+note+'\n')
-    cells=json.loads((folder/'stat.json').read_text())['design']['num_cells_by_type']
-    counts=[sum(cells.get('LUT'+str(i),0) for i in range(1,7)),
-            sum(v for k,v in cells.items() if k.startswith('FD')),
-            cells.get('DSP48E1',0),cells.get('RAMB18E1',0)+2*cells.get('RAMB36E1',0)]
+    counts=totals(read_cells(out)[0])
     require(counts[3]>0,'no BRAM mapping')
     return rows,counts
 
@@ -147,11 +145,11 @@ Read and write beats completed on the same edge in {int(r['rw_same_cycle_p1']):,
 
 ## Xilinx 7-series mapping
 
-| Sampler | LUT1–6 | Flip-flops | DSP48E1 | 18 Kb RAM equivalents | Clean cycles |
+| Sampler | LUT incl. RAM | Flip-flops | DSP48E1 | 18 Kb RAM equivalents | Clean cycles |
 |---|---:|---:|---:|---:|---:|
 {chr(10).join(synthesis)}
 
-The totals count primitives after synthesis without pads, including the preserved memory submodules. Distributed memories are listed separately in the raw reports. Both [split](split/check.txt) and [compact](compact/check.txt) structural checks passed. The [split path](split/path.txt) and [compact path](compact/path.txt) are partial timing diagnostics with missing arcs. Neither establishes timing closure. The Part C table uses Vivado implementation evidence when available.
+The totals count primitives after synthesis without pads, including the preserved memory submodules. Total LUTs include four LUTs per RAM32M. Both [split](split/check.txt) and [compact](compact/check.txt) structural checks passed. The [split path](split/path.txt) and [compact path](compact/path.txt) are partial timing diagnostics with missing arcs. Neither establishes timing closure. The Part C table uses Vivado implementation evidence when available.
 
 [Tool versions](tools.txt) and the [test protocol](../plans/testbench.md) identify how to regenerate these measurements.
 """
