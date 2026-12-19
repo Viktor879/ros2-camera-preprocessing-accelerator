@@ -2,15 +2,15 @@
 from pathlib import Path
 import argparse
 import csv
-import hashlib
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
 
 import numpy as np
+
+from assessment import render_assessment, update_checksums
 
 b=Path('build')
 dest=b/'evidence'
@@ -23,10 +23,6 @@ def require(condition, msg):
 
 def version(prog, flag):
     return subprocess.check_output([prog,flag],text=True).splitlines()[0]
-
-
-def sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def rtl(folder, label):
@@ -88,6 +84,11 @@ def main():
            version(os.getenv('VERILATOR') or shutil.which('verilator') or 'verilator-cli','--version'),
            version(os.getenv('YOSYS') or shutil.which('yosys') or 'yowasp-yosys','-V')]
     (dest/'tools.txt').write_text('\n'.join(tools)+'\n')
+    routed = Path('results/vivado')
+    if routed.is_dir():
+        shutil.copytree(routed, dest/'vivado', dirs_exist_ok=True)
+    elif (dest/'vivado').is_dir():
+        shutil.rmtree(dest/'vivado')
     metrics=json.loads((b/'optical.json').read_text())
     def total(k): return sum(int(r[k]) for r in a)
     periods=[int(r['start_period']) for r in a if int(r['start_period'])]
@@ -108,7 +109,9 @@ def main():
     d=(metrics['resized']-metrics['rectified'])/metrics['resized']
     summary=f"""# RTL measurements and synthesis
 
-The benchmark uses 1280 × 720 mono8 input, a 640 × 360 intermediate and 640 × 360 output. The split sampler is the default. The 100 MHz column converts counts using a target clock. No placement, routing or camera measurements enter these tables.
+The benchmark uses 1280 × 720 mono8 input, a 640 × 360 intermediate and 640 × 360 output. The split sampler is the default. The 100 MHz column converts counts using a target clock. The assessment below records the status of the routed clock separately from simulated cycle counts.
+
+{render_assessment(dest)}
 
 ## Verification
 
@@ -138,19 +141,12 @@ Read and write beats completed on the same edge in {int(r['rw_same_cycle_p1']):,
 |---|---:|---:|---:|---:|---:|
 {chr(10).join(synthesis)}
 
-The totals count primitives after flattened synthesis without pads. Distributed memories are listed separately in the raw reports. Both [split](split/check.txt) and [compact](compact/check.txt) structural checks passed. The [split path](split/path.txt) and [compact path](compact/path.txt) are partial timing diagnostics with missing arcs. Neither establishes timing closure. Use the optional Vivado flow to evaluate the routed design.
+The totals count primitives after flattened synthesis without pads. Distributed memories are listed separately in the raw reports. Both [split](split/check.txt) and [compact](compact/check.txt) structural checks passed. The [split path](split/path.txt) and [compact path](compact/path.txt) are partial timing diagnostics with missing arcs. Neither establishes timing closure. The Part C table uses Vivado implementation evidence when available.
 
 [Tool versions](tools.txt) and the [test protocol](../plans/testbench.md) identify how to regenerate these measurements.
 """
     (dest/'summary.md').write_text(summary)
-    # Hash all sources that determine the evidence and each evidence file except this manifest.
-    tracked=[Path('Makefile'),Path('requirements.txt'),Path('requirements-tools.txt')]
-    for base in ['src','model','host','flow','tb']:
-        tracked.extend(x for x in Path(base).rglob('*') if x.is_file() and '__pycache__' not in x.parts)
-    entries=[(str(x),sha(x)) for x in tracked]
-    entries.extend(('results/'+x.relative_to(dest).as_posix(),sha(x)) for x in dest.rglob('*')
-                   if x.is_file() and x.name!='checksums.sha256')
-    (dest/'checksums.sha256').write_text(''.join(h+'  '+path+'\n' for path,h in sorted(entries)))
+    update_checksums(dest)
     if opt.save:
         shutil.copytree(dest,'results',dirs_exist_ok=True)
     print('Verified both RTL builds, native baseline, host tests, counts and reports.')

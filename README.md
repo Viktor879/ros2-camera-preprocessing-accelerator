@@ -4,7 +4,7 @@
 
 A two-pass FPGA block downsamples a 1280 × 720 monochrome frame, then corrects lens distortion at 640 × 360. The target is 30 frames/s. A host supplies the frame and a reusable calibration map. The accelerator writes both the intermediate and the corrected image, so a mismatch can be traced to one pass.
 
-**Result.** Both RTL pipelines passed 55 jobs each. The default pipeline matched 2,364,188 intermediate and 1,926,968 output bytes exactly. It took 1,170,933 clocks per full frame without inserted stalls and 1,764,360 with heavy stalls. At an assumed 100 MHz these correspond to **11.71 ms and 17.64 ms**, inside a 33.33 ms kernel budget. The clocks are measured in simulation. Physical timing, camera-to-publisher latency and board throughput remain unmeasured.
+**Result.** Both RTL pipelines passed 55 jobs each. The default pipeline matched 2,364,188 intermediate and 1,926,968 output bytes exactly. It took 1,170,933 clocks per full frame without inserted stalls and 1,764,360 with heavy stalls. At an assumed 100 MHz these correspond to **11.71 ms and 17.64 ms**, inside a 33.33 ms kernel budget. The clocks are measured in simulation. The [Part C assessment](results/summary.md#part-c-goal-versus-result) records clock, cycle and resource status. Board throughput and camera-to-publisher latency remain unmeasured.
 
 | Resized frame with simulated barrel distortion | Corrected frame from the RTL |
 |---|---|
@@ -60,6 +60,19 @@ The two reader roles share a [burst reader](src/rtl/read_dma.sv). Both writer ro
 
 **What crosses the boundary?** The [AXI4-Lite registers](src/rtl/control_regs.sv) accept four 32-bit DDR addresses, three width/height pairs and one start bit. The AXI memory port issues 32-bit INCR bursts of up to 16 beats. Images are tightly packed mono8. Bases are 64-byte aligned. Widths are multiples of four. Input is at most 1280 × 720 and strictly larger in each axis than the intermediate. Intermediate and output are each at most 640 × 360. The host [driver](host/driver.py) strips row padding, checks buffers and preserves the input header for [ROS 2 publication](host/ros2_node.py). See the [register map, signal ordering and width bounds](plans/modules.md).
 
+## IP performance and resource budgets
+
+The project targets **30 frames/s** for 1280 × 720 to 640 × 360 mono8 preprocessing. The design clock target is **100 MHz (10 ns)** on the **XC7Z020-1**. The end-to-end frame deadline is 33.33 ms. The 2,000,000-cycle kernel budget uses 20 ms of that deadline at 100 MHz and leaves 13.33 ms for software and additional system overhead. The full-frame clean target of 1,250,000 cycles covers 921,600 source pixels at one scan cycle per byte, 230,400 map words at peak one per cycle and about 98,000 cycles for schedule setup, burst boundaries, pipeline drain and restart. These are evaluation limits for the final IP established during the grading revision.
+
+| Resource | IP budget | Why this cap |
+|---|---:|---|
+| LUTs, including distributed RAM | 2,660 | Allocate 5% of the device's 53,200 LUTs for the arithmetic, DMA, register bank and control. The rest remains available for system integration and downstream logic. |
+| Slice registers | 2,660 | Allocate 2.5% of 106,400 registers for the pipeline, counters and control. |
+| DSP48E1 | 12 | The shared sampler has six products. Three frame-size products can use DSPs, leaving three DSPs of margin within the IP budget. |
+| RAMB18 equivalents | 128 | Four parity banks each hold 57,600 × 8 bits. At 2,048 byte entries per 18 Kb primitive, the banks budget 116 halves. The remaining 12 halves cover the line and schedule memories and mapping overhead. The cap is below half of the device's 280 halves. |
+
+For Yosys, total LUTs conservatively count one LUT per LUT1–LUT6 primitive and four LUTs per RAM32M. For routed Vivado, use the reported Slice LUTs total. One RAMB36 is two RAMB18 equivalents. See [AMD's XC7Z020 capacities](https://docs.amd.com/r/en-US/ug585-zynq-7000-SoC-TRM/PL-Resources-by-Device-Type) and [distributed RAM configurations](https://docs.amd.com/r/en-US/ug474_7Series_CLB/Distributed-RAM-SLICEM-Only). The [goal-versus-result table](results/summary.md#part-c-goal-versus-result) checks the budgets and records any implementation evidence.
+
 ## Evaluation
 
 | Full frame, default pipeline | Cycles | Projected ms at 100 MHz | Minimum MHz for 30 fps |
@@ -91,4 +104,4 @@ Splitting the sampler isolates bank selection and horizontal products. It costs 
 | Do stalls, completion and counts work? | [AXI testbench](tb/rtl_tb.cpp), [split log](results/split/rtl.txt), [compact log](results/compact/rtl.txt), [test protocol](plans/testbench.md) |
 | Can another person rebuild it? | [Makefile](Makefile), [tool versions](results/tools.txt), [instructions](docs/run.md), [checksums](results/checksums.sha256) |
 
-The project is a simulation and synthesis submission. It includes a tested reference backend and mock host tests. Live ROS 2 traffic, a PYNQ overlay, physical DDR behavior, routed timing and a PS-versus-PL board comparison are outside the measured results.
+The project is a simulation and synthesis submission. It includes a tested reference backend and mock host tests. The implementation assessment covers only the standalone IP under the documented constraints. Live ROS 2 traffic, a PYNQ overlay, physical DDR behavior and a PS-versus-PL board comparison remain outside the measured results.

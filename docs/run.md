@@ -13,7 +13,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -r requirements-tools.txt
 make verify
-make -j2 reproduce
+make reproduce
 ```
 
 If Verilator and Yosys are already installed, install just `requirements.txt` instead. The scripts prefer the system commands and otherwise use `verilator-cli` and `yowasp-yosys`. To select the packaged tools explicitly, use `make reproduce VERILATOR=verilator-cli YOSYS=yowasp-yosys`. See [versions from the recorded run](../results/tools.txt). A different tool version may produce different mapping counts. PyPI tool wheels depend on the host platform. The native C++ path is also suitable for a Mac with a compiler and NumPy. Use `make quick CXX=clang++` if needed.
@@ -47,14 +47,27 @@ vivado -version
 make csim
 make hls
 make cosim COSIM_CASE=noninteger
-make route
 ```
 
 The vendor stages are optional and independent of the checked-in results. They require the appropriate AMD installation and license. [HLS Tcl](../flow/hls.tcl) targets `camera_hls` and starts a fresh project for each command. `make csim` runs all baseline cases with vendor streams. `make hls` adds synthesis. `make cosim` includes both stages and co-simulates the selected case. For a longer benchmark, use `make cosim COSIM_CASE=full_lens`. `make export` packages the HLS baseline. Never run these targets concurrently because they share a project directory.
 
-[RTL Tcl](../flow/route.tcl) runs out-of-context Vivado synthesis, placement and routing on `camera_top`. It applies a 10 ns target and illustrative 1 ns I/O budgets. Override with `make route PART=xc7z020clg484-1 PERIOD_NS=10.0`. Review setup, hold, unconstrained paths and route status in `build/vendor/` before reporting a routed result. The project does not include a PYNQ bitstream. HLS reports describe the indexed-memory baseline. Vivado reports from `make route` describe the banked RTL. Keep those measurements separate.
+### Record Part C implementation evidence
 
-The recorded work used the native and open-source flows. No Vitis, Vivado or attached camera was available for the vendor stages. See [AMD's Tcl launcher reference](https://docs.amd.com/r/2026.1-English/ug1702-vitis-accelerated-reference/vitis-run-Command).
+From a checkout of the submitted RTL on the EDA server, run these commands. This flow needs Python's standard library and Vivado. The HLS targets above are independent.
+
+```tcsh
+module load /home/shared/modules/xilinx
+make route-evidence
+make verify
+```
+
+[The RTL flow](../flow/route.tcl) places and routes `camera_top` out of context for `xc7z020clg484-1`. The default target is 10 ns. The XDC models a synchronous host and DDR boundary with input delays of 0.2 to 1.0 ns, output delays of −0.2 to 1.0 ns and no false-path exceptions. These are IP interface assumptions. A board integration must constrain the actual PS/PL system.
+
+`make route` runs Vivado and writes a fresh work directory under `build/vendor/` with a generated XDC and setup, hold, pulse width, route and utilization reports. `make route-evidence` also publishes the compact reports under `results/vivado/` and updates the Part C table and checksums. A completed run with a negative slack or a constraint problem records a failed assessment. If operating at a slower clock, set `PERIOD_NS` to the period actually tested. The table still compares it with the original 10 ns target.
+
+Commit `results/vivado/`, `results/summary.md` and `results/checksums.sha256` together. If the route was run from an exported snapshot on ECS, copy those back into the matching checkout and run `make verify` there. Keep the Vivado logs and working files under `build/`. The project does not include a PYNQ bitstream. HLS reports describe the indexed-memory baseline. Vivado reports from this flow describe the banked RTL.
+
+See [NYU's EDA server guide](https://sdrangan.github.io/hwdesign/docs/support/nyuremote/launching.html) and [AMD's timing-summary command reference](https://docs.amd.com/r/en-US/ug835-vivado-tcl-commands/report_timing_summary).
 
 ## Host and ROS 2
 

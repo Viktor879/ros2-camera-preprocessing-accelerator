@@ -10,7 +10,7 @@ PART ?= xc7z020clg484-1
 PERIOD_NS ?= 10.0
 export PYTHON CXX COSIM_CASE PART PERIOD_NS
 
-.PHONY: all quick unit vectors native rtl compact synth synth-compact test reproduce evidence demo clean csim hls cosim export route
+.PHONY: all quick unit vectors native rtl compact synth synth-compact test reproduce evidence demo clean csim hls cosim export route route-evidence
 all: test
 build:
 	mkdir -p build
@@ -43,9 +43,8 @@ evidence: reproduce
 csim hls cosim export: vectors
 	mkdir -p build/vitis
 	cd build/vitis && HLS_STAGE=$(if $(filter hls,$@),synth,$@) $(VITIS_RUN) --mode hls --tcl ../../flow/hls.tcl
-route: | build
-	mkdir -p build/vivado
-	cd build/vivado && $(VIVADO) -mode batch -source ../../flow/route.tcl
+route route-evidence: | build
+	$(PYTHON) flow/route_report.py --vivado "$(VIVADO)" $(if $(filter route-evidence,$@),--publish)
 clean:
 	rm -rf build
 
